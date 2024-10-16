@@ -19,4 +19,5 @@ Route::post('/login',[UserController::class,'login']);
 Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/logout',[UserController::class,'logout']);
 });
-Route::get('/pluck',[UserController::class,'get']);
+
+// test its working
