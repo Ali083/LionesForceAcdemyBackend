@@ -54,6 +54,6 @@ jobs:
         uses: SamKirkland/FTP-Deploy-Action@4.0.0
         with:
           server: ftp.lionsforcesacademy.com	
-          username: u115111149.lionsforcesacademy.com
+          username: u115111149.lionsforcesacademmy
           password: 3lOel;;K$SG/vNy=
           server-dir: /
