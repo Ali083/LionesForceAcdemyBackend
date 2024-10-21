@@ -56,4 +56,4 @@ jobs:
           server: ftp://issbacademypak.com
           username: u115111149.lionsforcesacademy.com
           password: 3lOel;;K$SG/vNy=
-          server-dir: /backend
+          server-dir: /
