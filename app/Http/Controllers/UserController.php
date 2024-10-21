@@ -80,8 +80,7 @@ class UserController extends Controller
 //    pluck function
     public function get(Request $request)
     {
-        $data=User::select('name as full_name', 'email as user_email')
-            ->get();
+        $data=User::pluck('name');
         return apiResponse(true,'pluck data',$data,200);
     }
 }

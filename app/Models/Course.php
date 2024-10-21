@@ -1,0 +1,16 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Course extends Model
+{
+    use HasFactory;
+    const  DIRECTORY='storage/courses/';
+    protected $table = 'courses';
+    protected $fillable = [
+        'title','thumbnail','description','price','is_paid',
+    ];
+}
