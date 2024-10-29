@@ -29,11 +29,11 @@ class BanerController extends Controller
         }
         try {
             return DB::transaction( function() use($request){
-                $directory='starage/banner/';
+                $directory='storage/banner/';
                 $data=new Banner();
                 if ($request->hasFile('banner')) {
                     $fileName=time().'.'.$request->file('banner')->getClientOriginalExtension();
-                    $request->file('banner')->move($directory, $fileName);
+                    $request->file('banner')->move(public_path($directory), $fileName);
                     $data->banner=$directory.$fileName;
                     $data->save();
                 }
@@ -55,7 +55,7 @@ class BanerController extends Controller
 
             return DB::transaction(function() use ($request,$id){
                 $banner=Banner::find($id);
-                $directory='starage/banner/';
+                $directory='storage/banner/';
                 if(!$banner){
                     return apiNotFound('Banner not found');
                 }
@@ -66,7 +66,7 @@ class BanerController extends Controller
                             unlink($file);
                         }
                         $fileName=time().'.'.$request->file('banner')->getClientOriginalExtension();
-                        $request->file('banner')->move($directory, $fileName);
+                        $request->file('banner')->move(public_path($directory), $fileName);
                         $banner->banner=$directory.$fileName;
                         $banner->save();
                         return apiResponse(true,'Banner updated successfully',$banner,200);
