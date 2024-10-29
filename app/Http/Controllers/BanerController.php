@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Helpers\ImageUploadHelper;
 use App\Models\Banner;
+use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -32,9 +34,7 @@ class BanerController extends Controller
                 $directory='storage/banner/';
                 $data=new Banner();
                 if ($request->hasFile('banner')) {
-                    $fileName=time().'.'.$request->file('banner')->getClientOriginalExtension();
-                    $request->file('banner')->move(public_path($directory), $fileName);
-                    $data->banner=$directory.$fileName;
+                    $data->banner = ImageUploadHelper::fileUpload($request->file('banner'), Banner::DIRECTORY);
                     $data->save();
                 }
         $data->save();
@@ -55,7 +55,6 @@ class BanerController extends Controller
 
             return DB::transaction(function() use ($request,$id){
                 $banner=Banner::find($id);
-                $directory='storage/banner/';
                 if(!$banner){
                     return apiNotFound('Banner not found');
                 }
@@ -65,9 +64,7 @@ class BanerController extends Controller
                         if (file_exists($file)) {
                             unlink($file);
                         }
-                        $fileName=time().'.'.$request->file('banner')->getClientOriginalExtension();
-                        $request->file('banner')->move(public_path($directory), $fileName);
-                        $banner->banner=$directory.$fileName;
+                        $banner->banner = ImageUploadHelper::fileUpload($request->file('banner'), Banner::DIRECTORY);
                         $banner->save();
                         return apiResponse(true,'Banner updated successfully',$banner,200);
                     }
