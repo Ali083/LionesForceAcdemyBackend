@@ -48,7 +48,7 @@ class CourseController extends Controller
             'title'=>'required|string|max:255|unique:courses,title,'. $id,
             'description'=>'required|string|max:255',
             'price'=>'required',
-            'thumbnail'=>'required|image|mimes:webp,jpeg,png,jpg,gif,svg|max:2048',
+            'thumbnail'=>'nullable|image|mimes:webp,jpeg,png,jpg,gif,svg|max:2048',
             'is_paid'=>['required',Rule::in([0,1])],
         ]);
         if($validate->fails()){
@@ -64,6 +64,7 @@ class CourseController extends Controller
                 $data->description = $request->description;
                 $data->price = $request->price;
                 $data->is_paid = $request->is_paid;
+                $thumbnail='';
                 if ($request->hasFile('thumbnail')) {
                     if ($data->thumbnail) {
                         $file = public_path($data->thumbnail);
@@ -72,10 +73,11 @@ class CourseController extends Controller
                         }
                         $file = $request->file('thumbnail');
                         $data->thumbnail = ImageUploadHelper::fileUpload($file, Course::DIRECTORY);
-                        $data->save();
-                        return apiResponse(true, 'Course updated Successfully!', $data, 200);
                     }
                 }
+                $data->save();
+                return apiResponse(true, 'Course updated Successfully!', $data, 200);
+
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);

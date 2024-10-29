@@ -6,6 +6,8 @@ use App\Http\Controllers\SyllabusController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\StaticController;
+use App\Http\Controllers\BanerController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -24,6 +26,7 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/free/courses',[CourseController::class,'getFreeCourses']);
     Route::get('/paid/courses',[CourseController::class,'getPaidCourses']);
     Route::get('/by_course/{id}',[SyllabusController::class,'getByCourse']);
+    Route::get('/banner/all',[BanerController::class,'index']);
 });
 Route::get('/pluck',[UserController::class,'get']);
 // test its working
@@ -40,5 +43,12 @@ Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/syllabus/by_course/{id}',[SyllabusController::class,'getByCourse']);
    Route::put('/syllabus/update/{id}',[SyllabusController::class,'update']);
    Route::delete('/syllabus/delete/{id}',[SyllabusController::class,'delete']);
-
+   Route::get('/statics',[StaticController::class,'index']);
+   Route::post('/banner/create',[BanerController::class,'store']);
+   Route::put('/banner/update/{id}',[BanerController::class,'update']);
+   Route::delete('/banner/delete/{id}',[BanerController::class,'destroy']);
+   Route::get('/banner/all',[BanerController::class,'index']);
+   Route::get('/banner/{id}',[BanerController::class,'show']);
+   Route::get('/all_users',[UserController::class,'index']);
+   Route::get('/user/{id}',[UserController::class,'show']);
 });

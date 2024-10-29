@@ -12,6 +12,18 @@ use function Laravel\Prompts\password;
 
 class UserController extends Controller
 {
+//    All Users
+    public function index(){
+        $users = User::all();
+        return apiResponse(true,"All users",$users,200);
+    }
+    public function show($id){
+        $user=User::find($id);
+        if(!$user){
+            return apiResponse("User not found");
+        }
+        return apiResponse(true,"User Found",$user,200);
+    }
     public function register(Request $request){
         $validate=Validator::make($request->all(),[
             'full_name'=>'required|string',
