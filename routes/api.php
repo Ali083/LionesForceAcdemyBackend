@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\StaticController;
 use App\Http\Controllers\BanerController;
+use App\Http\Controllers\CourseBuyController;
 /*
 |--------------------------------------------------------------------------
 | API Routes
@@ -28,6 +29,9 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/by_course/{id}',[SyllabusController::class,'getByCourse']);
     Route::get('/view/course/{id}',[CourseController::class,'show']);
     Route::get('/banner/all',[BanerController::class,'index']);
+    Route::post('/course/buy',[CourseBuyController::class,'create']);
+    Route::get('/course_buy/list',[CourseBuyController::class,'coursebuyList']);
+    Route::put('/payment_proof/upload/{id}',[CourseBuyController::class,'uploadProof']);
 });
 Route::get('/pluck',[UserController::class,'get']);
 // test its working
@@ -52,4 +56,8 @@ Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/banner/{id}',[BanerController::class,'show']);
    Route::get('/all_users',[UserController::class,'index']);
    Route::get('/user/{id}',[UserController::class,'show']);
+   Route::get('/coursebuy/list',[CourseBuyController::class,'index']);
+   Route::put('/coursebuy/status_update/{id}',[CourseBuyController::class,'statusUpdate']);
+   Route::get('/coursebuy/details/{id}',[CourseBuyController::class,'getdetails']);
+
 });
