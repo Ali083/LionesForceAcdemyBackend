@@ -121,4 +121,12 @@ class CourseController extends Controller
         $data=Course::Where('is_paid',0)->get();
         return apiResponse(true,'Free courses fetched!',$data,200);
     }
+    public function show($id)
+    {
+        $data=Course::WithSyllabus($id);
+        if (!$data) {
+            return apiNotFound('Course not found');
+        }
+        return apiResponse(true,'Course fetched!',$data,200);
+    }
 }

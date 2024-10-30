@@ -26,6 +26,7 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/free/courses',[CourseController::class,'getFreeCourses']);
     Route::get('/paid/courses',[CourseController::class,'getPaidCourses']);
     Route::get('/by_course/{id}',[SyllabusController::class,'getByCourse']);
+    Route::get('/view/course/{id}',[CourseController::class,'show']);
     Route::get('/banner/all',[BanerController::class,'index']);
 });
 Route::get('/pluck',[UserController::class,'get']);

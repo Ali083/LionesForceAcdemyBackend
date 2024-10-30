@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Helpers\ImageUploadHelper;
 use App\Models\Banner;
-use App\Models\Course;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
