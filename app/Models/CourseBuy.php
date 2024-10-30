@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class CourseBuy extends Model
 {
     use HasFactory;
-    protected $table = 'course_buy';
+    protected $table = 'course_buys';
 
     const  DIRECTORY = 'storage/proof/';
     const NEW='0';
