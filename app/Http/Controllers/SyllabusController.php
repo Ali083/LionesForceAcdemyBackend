@@ -88,7 +88,8 @@ class SyllabusController extends Controller
     }
     //Get Course syllabus
     public function getByCourse(Request $request,$id){
-        $data=Syllabus::where('course_id',$id)->get();
+        $perPage=$request->input('per_page',10);
+        $data=Syllabus::where('course_id',$id)->Paginate($perPage);
         if (!$data) {
             return apiNotFound('Syllabus not found');
         }

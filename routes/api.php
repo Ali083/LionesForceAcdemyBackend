@@ -56,6 +56,7 @@ Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/banner/{id}',[BanerController::class,'show']);
    Route::get('/all_users',[UserController::class,'index']);
    Route::get('/user/{id}',[UserController::class,'show']);
+   Route::delete('/delete/users',[UserController::class,'destroyMultiple']);
    Route::get('/coursebuy/list',[CourseBuyController::class,'index']);
    Route::put('/coursebuy/status_update/{id}',[CourseBuyController::class,'statusUpdate']);
    Route::get('/coursebuy/details/{id}',[CourseBuyController::class,'getdetails']);
