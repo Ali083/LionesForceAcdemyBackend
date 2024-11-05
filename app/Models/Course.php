@@ -20,7 +20,7 @@ class Course extends Model
        return $this->hasMany(Syllabus::class , 'course_id');
    }
    public function scopeWithSyllabus($query ,$id){
-       return $query->with('syllabus')->where('id',$id)->get();
+       return $query->with('syllabus')->where('id',$id)->first();
    }
    public function coursebuy(){
        return $this->hasMany(CourseBuy::class , 'course_id');

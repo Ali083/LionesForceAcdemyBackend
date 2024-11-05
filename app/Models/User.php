@@ -21,8 +21,7 @@ class User extends Authenticatable
         'name',
         'city',
         'phone',
-        'email',
-        'password',
+        'email','otp_expires_at','otp',
     ];
 
     /**

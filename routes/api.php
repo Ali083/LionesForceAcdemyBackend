@@ -22,6 +22,10 @@ use App\Http\Controllers\CourseBuyController;
 
 Route::post('/register',[UserController::class,'register']);
 Route::post('/login',[UserController::class,'login']);
+Route::post('/password/forgot',[UserController::class,'forgotPassword']);
+Route::get('/email/verify/{email}',[UserController::class,'emailverify']);
+Route::post('/otp/verify',[UserController::class,'checkOtp']);
+Route::post('/password/reset',[UserController::class,'resetPassword']);
 Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/logout',[UserController::class,'logout']);
     Route::get('/free/courses',[CourseController::class,'getFreeCourses']);
