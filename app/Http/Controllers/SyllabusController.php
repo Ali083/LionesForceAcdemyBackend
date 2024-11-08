@@ -15,7 +15,8 @@ class SyllabusController extends Controller
         $validate=Validator::make($request->all(),[
             'name'=>'required|string|max:255',
             'course_id'=>'required|integer|exists:courses,id',
-            'file' => 'required|mimes:pdf,svg,webp,jpg,jpeg,png,doc,docx,xls,xlsx',
+            'file' => 'required|mimes:pdf,doc,docx,xls,xlsx',
+            'thumbnail' => 'nullable|mimes:,svg,webp,jpg,jpeg,png|max:2048',
         ]);
         if($validate->fails()){
             return apiValidateResponse($validate);
@@ -28,9 +29,13 @@ class SyllabusController extends Controller
                 if ($request->hasFile('file')) {
                     $file = $request->file('file');
                     $syllabus->file = ImageUploadHelper::fileUpload($file, Syllabus::DIRECTORY);
-                    $syllabus->save();
-                    return apiResponse(true, 'Syllabus added Successfully', $syllabus, 200);
                 }
+                if($request->hasFile('thumbnail')){
+                    $file = $request->file('thumbnail');
+                    $syllabus->thumbnail = ImageUploadHelper::fileUpload($file, Syllabus::THUMBNAIL_DIRECTORY);
+                }
+                $syllabus->save();
+                return apiResponse(true, 'Syllabus added Successfully', $syllabus, 200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
@@ -41,7 +46,8 @@ class SyllabusController extends Controller
         $validate=Validator::make($request->all(),[
             'name'=>'required|string|max:255',
             'course_id'=>'required|integer|exists:courses,id',
-            'file' => 'required|mimes:pdf,svg,webp,jpg,jpeg,png,doc,docx,xls,xlsx',
+            'file' => 'nullable|mimes:pdf,doc,docx,xls,xlsx',
+            'thumbnail' => 'nullable|mimes:,svg,webp,jpg,jpeg,png|max:2048',
         ]);
         if($validate->fails()){
             return apiValidateResponse($validate);
@@ -60,18 +66,28 @@ class SyllabusController extends Controller
                         if (file_exists($file)) {
                             unlink($file);
                         }
-                        $file = $request->file('file');
-                        $syllabus->file = ImageUploadHelper::fileUpload($file, Syllabus::DIRECTORY);
                     }
-                    $syllabus->save();
-                    return apiResponse(true, 'Syllabus added Successfully', $syllabus, 200);
+                    $file = $request->file('file');
+                    $syllabus->file = ImageUploadHelper::fileUpload($file, Syllabus::DIRECTORY);
                 }
+                if ($request->hasFile('thumbnail')) {
+                    if ($syllabus->thumbnail) {
+                        $file = public_path($syllabus->thumbnail);
+                        if (file_exists($file)) {
+                            unlink($file);
+                        }
+                    }
+                    $file = $request->file('thumbnail');
+                    $syllabus->thumbnail = ImageUploadHelper::fileUpload($file, Syllabus::THUMBNAIL_DIRECTORY);
+                }
+                $syllabus->save();
+                return apiResponse(true, 'Syllabus added Successfully', $syllabus, 200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
- //Delete syllabus
+    //Delete syllabus
     public function delete($id){
         $data=Syllabus::find($id);
         if (!$data) {

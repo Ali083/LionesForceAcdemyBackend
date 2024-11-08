@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ImageUploadHelper;
 use App\Models\Course;
 use App\Models\CourseBuy;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -13,11 +14,24 @@ use Illuminate\Validation\Rule;
 
 class CourseBuyController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $data = CourseBuy::WithCourse()->with('user:id,name,city,phone,email')->get();
-        return apiResponse(true,'All Course Buys', $data,200);
+        $search = $request->query('search');
+        $perPage = $request->input('per_page', 10);
+        $data = CourseBuy::with(['course', 'user:id,name,city,phone,email'])
+            ->when($search, function ($query, $search) {
+                $query->whereHas('user', function ($query) use ($search) {
+                    $query->where('name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%");
+                })->orWhereHas('course', function ($query) use ($search) {
+                        $query->where('title', 'like', "%{$search}%"); // Replace 'title' with the correct column name for the course name
+                    });
+            })->orderBy('created_at','desc')->paginate($perPage);
+        return apiResponse(true, 'All Course Buys', $data, 200);
     }
+
+
     public function create(Request $request){
         $validate=Validator::make($request->all(),[
             'course_id'=>'required|exists:courses,id',
@@ -28,13 +42,15 @@ class CourseBuyController extends Controller
         try {
             return DB::transaction(function () use ($request) {
                $user_id=Auth::guard('user')->user()->id;
+               $check=CourseBuy::where('course_id',$request->course_id)->where('user_id',$user_id)->first();
+               if ($check) {
+                   return apiResponse(false,'User already buy this course',null,200);
+               }
                $course=Course::find($request->course_id);
-               $enrollment_id=rand(100000,999999);
                $data=new CourseBuy();
                $data->user_id=$user_id;
                $data->course_id=$request->course_id;
                $data->price=$course->price;
-               $data->enrollment_id=$enrollment_id;
                $data->save();
                return apiResponse(true,'Thanks for Course Buy please provide the payment Proof.',$data,200);
             });
@@ -55,17 +71,35 @@ class CourseBuyController extends Controller
                 if(!$data){
                     return apiNotFound('Course Buy not found.');
                 }
-                $data->status=$request->status;
-                $data->save();
-                return apiResponse(true,'Course Buy status updated successfully.',$data,200);
+                if($request->status==CourseBuy::ACCEPTED){
+                    if($data->proof == null && $data->trx_id == null){
+                        return apiResponse(true,'Course Buy not Accepted',$data,200);
+                    }
+                    $data->status=$request->status;
+                    $data->save();
+                    return apiResponse(true,'Course Buy Accepted',$data,200);
+                }
+                if($request->status==CourseBuy::PENDING){
+                    $data->status=$request->status;
+                    $data->save();
+                    return apiResponse(true,'Course Buy Pending',$data,200);
+                }
+                if($request->status==CourseBuy::REJECTED){
+                    $data->status=$request->status;
+                    $data->save();
+                    return apiResponse(true,'Course Buy Rejected',$data,200);
+                }
+
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
+
     public function uploadProof(Request $request,$id){
         $validate=Validator::make($request->all(),[
             'proof'=>'required|mimes:svg,png,jpg,jpeg,gif,webp|max:2048',
+            'trx_id'=>'required',
         ]);
         if($validate->fails()){
             return apiValidateResponse($validate);
@@ -85,6 +119,7 @@ class CourseBuyController extends Controller
                     }
                     $file = $request->file('proof');
                     $data->proof = ImageUploadHelper::fileUpload($file, CourseBuy::DIRECTORY);
+                    $data->trx_id=$request->trx_id;
                     $data->save();
                     return apiResponse(true,'Payment Proof successfully uploaded.',$data,200);
                 }
@@ -93,13 +128,20 @@ class CourseBuyController extends Controller
             return apiExceptionResponse($e);
         }
     }
+
+    //user
     public function coursebuyList(){
         $user_id=Auth::guard('user')->user()->id;
-        $data=CourseBuy::WithCourse()->where('user_id',$user_id)->get();
+        $data=CourseBuy::WithCourse()->where('user_id',$user_id)->whereNull('proof')->whereNull('trx_id')->get();
+        return apiResponse(true,'Course Buy list',$data,200);
+    }
+    public function buydetails(){
+        $user_id=Auth::guard('user')->user()->id;
+        $data=CourseBuy::WithCourse()->where('user_id',$user_id)->whereNotNull('proof')->whereNotNull('trx_id')->get();
         return apiResponse(true,'Course Buy list',$data,200);
     }
     public function getdetails(Request $request,$id){
-        $data = CourseBuy::WithCourse()->with('user:id,name,city,phone,email')->where('id',$id)->get();
-        return apiResponse(true,'Buy Course Details',$data,200);
+        $data=CourseBuy::WithCourse()->where('id',$id)->get();
+        return apiResponse(true,' Buy course Details',$data,200);
     }
 }

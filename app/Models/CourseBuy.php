@@ -16,7 +16,7 @@ class CourseBuy extends Model
     const PENDING='2';
     const REJECTED='3';
     protected $fillable = [
-        'enrollment_id','course_id','user_id','price','status','proof',
+        'trx_id','course_id','user_id','price','status','proof',
     ];
     public function scopeWithCourse($query){
         return $query->with('course:id,title,description,thumbnail');

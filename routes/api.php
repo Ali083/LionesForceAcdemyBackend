@@ -35,6 +35,7 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/banner/all',[BanerController::class,'index']);
     Route::post('/course/buy',[CourseBuyController::class,'create']);
     Route::get('/course_buy/list',[CourseBuyController::class,'coursebuyList']);
+    Route::get('/paid/list/',[CourseBuyController::class,'buydetails']);
     Route::put('/payment_proof/upload/{id}',[CourseBuyController::class,'uploadProof']);
 });
 Route::get('/pluck',[UserController::class,'get']);
