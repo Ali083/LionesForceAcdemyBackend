@@ -41,7 +41,7 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
 Route::get('/pluck',[UserController::class,'get']);
 // test its working
 // Admin Routes
-Route::post('admin/login',[AdminController::class,'login']);
+Route::post('/admin/login',[AdminController::class,'login']);
 Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/admin/logout',[AdminController::class,'logout']);
    Route::post('/course/create',[CourseController::class,'create']);
@@ -65,5 +65,6 @@ Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/coursebuy/list',[CourseBuyController::class,'index']);
    Route::put('/coursebuy/status_update/{id}',[CourseBuyController::class,'statusUpdate']);
    Route::get('/coursebuy/details/{id}',[CourseBuyController::class,'getdetails']);
-
+   Route::post('/admin/enrolluser',[CourseBuyController::class,'enrollUser']);
+    Route::get('/admin/paidcourse/list',[CourseController::class,'getPaidCourses']);
 });

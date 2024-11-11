@@ -144,4 +144,38 @@ class CourseBuyController extends Controller
         $data=CourseBuy::WithCourse()->where('id',$id)->get();
         return apiResponse(true,' Buy course Details',$data,200);
     }
+
+    public function enrollUser(Request $request){
+        $validate=Validator::make($request->all(),[
+            'course_id'=>'required|exists:courses,id',
+            'email'=>'required|exists:users,email',
+        ]);
+        if($validate->fails()){
+            return apiValidateResponse($validate);
+        }
+        try {
+            return DB::transaction(function () use ($request) {
+                $user=User::where('email',$request->email)->first();
+                $user_id=$user->id;
+                $check=CourseBuy::where('course_id',$request->course_id)->where('user_id',$user_id)->first();
+                if ($check) {
+                    return apiResponse(false,'User already enrolled in this course',null,200);
+                }
+                $course=Course::find($request->course_id);
+                if(!$course){
+                    return apiNotFound('Course not found.');
+                }
+                $data=new CourseBuy();
+                $data->user_id=$user_id;
+                $data->course_id=$request->course_id;
+                $data->price=$course->price;
+                $data->status=CourseBuy::ACCEPTED;
+                $data->save();
+                return apiResponse(true,'User Enrolled Successfully.',$data,200);
+            });
+        }catch (\Exception $e){
+            return apiExceptionResponse($e);
+        }
+    }
+
 }
