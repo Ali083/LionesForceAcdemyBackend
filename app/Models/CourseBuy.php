@@ -21,6 +21,9 @@ class CourseBuy extends Model
     public function scopeWithCourse($query){
         return $query->with('course:id,title,description,thumbnail');
     }
+    public function scopeWithUserCourse($query){
+        return $query->with('course')->with('user');
+    }
     public function course(){
         return $this->belongsTo(Course::class , 'course_id');
     }

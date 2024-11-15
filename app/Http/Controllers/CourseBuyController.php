@@ -27,7 +27,7 @@ class CourseBuyController extends Controller
                 })->orWhereHas('course', function ($query) use ($search) {
                         $query->where('title', 'like', "%{$search}%"); // Replace 'title' with the correct column name for the course name
                     });
-            })->orderBy('created_at','desc')->paginate($perPage);
+            })->whereNotNull('proof')->whereNotNull('trx_id')->orderBy('created_at','desc')->paginate($perPage);
         return apiResponse(true, 'All Course Buys', $data, 200);
     }
 
@@ -141,7 +141,11 @@ class CourseBuyController extends Controller
         return apiResponse(true,'Course Buy list',$data,200);
     }
     public function getdetails(Request $request,$id){
-        $data=CourseBuy::WithCourse()->where('id',$id)->get();
+        $course=CourseBuy::find($id);
+        if(!$course){
+            return apiNotFound('Course Buy not found.');
+        }
+        $data=CourseBuy::WithUserCourse()->where('id',$id)->get();
         return apiResponse(true,' Buy course Details',$data,200);
     }
 
@@ -178,4 +182,9 @@ class CourseBuyController extends Controller
         }
     }
 
+    public function getUserByCourse(Request $request,$id){
+        $perPage=$request->input('per_page',10);
+        $data=CourseBuy::with('user:id,name,email,phone')->where('course_id',$id)->paginate($perPage);
+        return apiResponse(true,'User By Course Enrolled List',$data,200);
+    }
 }

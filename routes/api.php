@@ -67,4 +67,5 @@ Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/coursebuy/details/{id}',[CourseBuyController::class,'getdetails']);
    Route::post('/admin/enrolluser',[CourseBuyController::class,'enrollUser']);
     Route::get('/admin/paidcourse/list',[CourseController::class,'getPaidCourses']);
+    Route::get('admin/user/list/bycourse/{id}',[CourseBuyController::class,'getUserByCourse']);
 });
