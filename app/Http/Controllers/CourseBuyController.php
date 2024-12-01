@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Helpers\ImageUploadHelper;
 use App\Models\Course;
 use App\Models\CourseBuy;
+use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -52,6 +53,12 @@ class CourseBuyController extends Controller
                $data->course_id=$request->course_id;
                $data->price=$course->price;
                $data->save();
+               $notification=new Notification();
+               $notification->couser_id=$request->course_id;
+               $notification->user_id=$user_id;
+               $notification->title='Enrollment In New Course';
+               $notification->body='Your Enrollment In New Course is Successfully Created. Please proceed next to complete payment.';
+               $notification->save();
                return apiResponse(true,'Thanks for Course Buy please provide the payment Proof.',$data,200);
             });
         }catch (\Exception $e){
@@ -182,9 +189,30 @@ class CourseBuyController extends Controller
         }
     }
 
-    public function getUserByCourse(Request $request,$id){
-        $perPage=$request->input('per_page',10);
-        $data=CourseBuy::with('user:id,name,email,phone')->where('course_id',$id)->paginate($perPage);
-        return apiResponse(true,'User By Course Enrolled List',$data,200);
+    public function getUserByCourse(Request $request, $id)
+    {
+        $perPage = $request->input('per_page', 10);
+        $search = $request->input('search', '');
+        $data = CourseBuy::select('id', 'user_id', 'course_id')
+            ->with(['user:id,name,email,phone' ])
+            ->where('course_id', $id)
+            ->when($search, function ($query, $search) {
+                $query->whereHas('user', function ($q) use ($search) {
+                    $q->where('name', 'like', "%$search%")
+                        ->orWhere('email', 'like', "%$search%");
+                });
+            })->paginate($perPage);
+        return apiResponse(true,'User By Course Enrolled List',$data,200
+        );
     }
+
+    public function getNotifications(Request $request){
+        $user_id=Auth::guard('user')->user()->id;
+        $data=Notification::where('user_id',$user_id)->get();
+        if(!$data){
+            return apiNotFound('Notifications not found.');
+        }
+        return apiResponse(true,'Notifications',$data,200);
+    }
+
 }

@@ -37,6 +37,7 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/course_buy/list',[CourseBuyController::class,'coursebuyList']);
     Route::get('/paid/list/',[CourseBuyController::class,'buydetails']);
     Route::put('/payment_proof/upload/{id}',[CourseBuyController::class,'uploadProof']);
+    Route::get('/user/notifications',[CourseBuyController::class,'getNotifications']);
 });
 Route::get('/pluck',[UserController::class,'get']);
 // test its working
@@ -67,5 +68,5 @@ Route::middleware(['auth:admin', 'checkAuthType:admin'])->group(function () {
    Route::get('/coursebuy/details/{id}',[CourseBuyController::class,'getdetails']);
    Route::post('/admin/enrolluser',[CourseBuyController::class,'enrollUser']);
     Route::get('/admin/paidcourse/list',[CourseController::class,'getPaidCourses']);
-    Route::get('admin/user/list/bycourse/{id}',[CourseBuyController::class,'getUserByCourse']);
+    Route::get('/admin/user/list/bycourse/{id}',[CourseBuyController::class,'getUserByCourse']);
 });
