@@ -67,11 +67,11 @@ class UserController extends Controller
                 $data->device_id=$request->device_id;
                 $data->save();
 
-                $link= url('email/verify/' . $data->email );
-                $send=Mail::to($data->email)->send(new EmailVerification($link));
-                if(!$send){
-                    return apiResponse(false,"Something went wrong",null,400);
-                }
+//                $link= url('email/verify/' . $data->email );
+//                $send=Mail::to($data->email)->send(new EmailVerification($link));
+//                if(!$send){
+//                    return apiResponse(false,"Something went wrong",null,400);
+//                }
                 return apiResponse(true,'Register Successfully',null,200);
             });
         }catch (\Exception $e){
@@ -117,14 +117,14 @@ class UserController extends Controller
                 if(!$user){
                     return apiResponse( false,'Invalid email',null,401);
                 }
-                if (!$user->email_verified_at) {
-                    $link= url('email/verify/' . $user->email );
-                    $send=Mail::to($user->email)->send(new EmailVerification($link));
-                    if(!$send){
-                        return apiResponse(false,"Something went wrong",null,400);
-                    }
-                    return apiResponse( false,'Email not verified. Please verify your email?',null,401);
-                }
+//                if (!$user->email_verified_at) {
+//                    $link= url('email/verify/' . $user->email );
+//                    $send=Mail::to($user->email)->send(new EmailVerification($link));
+//                    if(!$send){
+//                        return apiResponse(false,"Something went wrong",null,400);
+//                    }
+//                    return apiResponse( false,'Email not verified. Please verify your email?',null,401);
+//                }
                 if(!Hash::check($request->password, $user->password)){
                     return apiResponse( false,'Invalid password',null,401);
                 }
