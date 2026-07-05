@@ -21,7 +21,14 @@ class User extends Authenticatable
         'name',
         'city',
         'phone',
-        'email','otp_expires_at','otp',
+        'email',
+        'password',
+        'otp',
+        'otp_expires_at',
+        'password_reset_verified_at',
+        'device_id',
+        'device_token',
+        'is_blocked',
     ];
 
     /**
@@ -32,6 +39,9 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'otp',
+        'otp_expires_at',
+        'password_reset_verified_at',
     ];
 
     /**
@@ -41,6 +51,9 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'otp_expires_at' => 'datetime',
+        'password_reset_verified_at' => 'datetime',
+        'is_blocked' => 'boolean',
     ];
     public function coursebuy(){
         return $this->hasMany(CourseBuy::class);

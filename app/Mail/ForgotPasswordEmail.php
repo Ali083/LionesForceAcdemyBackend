@@ -39,6 +39,7 @@ class ForgotPasswordEmail extends Mailable
     {
         return new Content(
             view: 'reset_password',
+            
         );
     }
 

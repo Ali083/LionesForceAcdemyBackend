@@ -2,19 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\EmailVerification;
+use App\Http\Requests\Admin\AdminRegisterUserRequest;
+use App\Http\Requests\Admin\AdminUpdateUserRequest;
+use App\Http\Requests\Admin\DeleteUsersRequest;
+use App\Http\Requests\ForgotPasswordRequest;
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
+use App\Http\Requests\ResetPasswordRequest;
+use App\Http\Requests\VerifyOtpRequest;
 use App\Mail\ForgotPasswordEmail;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Mail;
-
-
-use function Laravel\Prompts\password;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UserController extends Controller
 {
@@ -43,18 +46,7 @@ class UserController extends Controller
         }
         return apiResponse(true,"User Found",$user,200);
     }
-    public function register(Request $request){
-        $validate=Validator::make($request->all(),[
-            'full_name'=>'required|string',
-            'email'=>'required|email|unique:users,email',
-            'password'=>'required|min:6',
-            'city'=>'required|string',
-            'phone'=>'required',
-            'device_id'=>'required'
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function register(RegisterRequest $request){
         try {
             return DB::transaction(function () use($request){
 
@@ -65,13 +57,11 @@ class UserController extends Controller
                 $data->phone=$request->phone;
                 $data->password=Hash::make($request->password);
                 $data->device_id=$request->device_id;
+                if ($request->filled('device_token')) {
+                    $data->device_token = $request->device_token;
+                }
                 $data->save();
 
-//                $link= url('email/verify/' . $data->email );
-//                $send=Mail::to($data->email)->send(new EmailVerification($link));
-//                if(!$send){
-//                    return apiResponse(false,"Something went wrong",null,400);
-//                }
                 return apiResponse(true,'Register Successfully',null,200);
             });
         }catch (\Exception $e){
@@ -81,41 +71,33 @@ class UserController extends Controller
 //email verify
     public function emailverify(Request $request, $email)
     {
-        // Find the user by email
         $user = User::where('email', $email)->first();
 
-        // Check if user exists
         if (!$user) {
-            return redirect()->route('verification.status')->with('error', 'User not found.');
+            return apiNotFound('User not found.');
         }
 
-        // Check if the email is already verified
         if ($user->email_verified_at) {
-            return redirect()->route('verification.status')->with('error', 'Email already verified.');
+            return apiResponse(false, 'Email already verified.', null, 400);
         }
 
-        // Verify the email
         $user->email_verified_at = now();
         $user->save();
 
-        return redirect()->route('verification.status')->with('success', 'Email verified successfully.');
+        return apiResponse(true, 'Email verified successfully.', null, 200);
     }
 
 //    login function
-    public function login(Request $request)
+    public function login(LoginRequest $request)
     {
-        $validate=Validator::make($request->all(),[
-            'email'=>'required|email',
-            'password'=>'required|min:6',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
         try {
             return DB::transaction(function () use ($request){
                 $user=User::where('email',$request->email)->first();
                 if(!$user){
                     return apiResponse( false,'Invalid email',null,401);
+                }
+                if ($user->is_blocked) {
+                    return apiResponse(false, 'Account blocked due to unauthorized activity.', null, 403);
                 }
 //                if (!$user->email_verified_at) {
 //                    $link= url('email/verify/' . $user->email );
@@ -128,16 +110,20 @@ class UserController extends Controller
                 if(!Hash::check($request->password, $user->password)){
                     return apiResponse( false,'Invalid password',null,401);
                 }
-                $deviceId = $request->header('Device-ID'); // or however you get it from client
+
+                $deviceId = $request->header('Device-ID') ?? $request->input('device_id');
+
                 if ($user->device_id && $user->device_id !== $deviceId) {
-                    return response()->json(['status' => false, 'error' => 'This account is already logged in on another device.'], 403);
+                    return apiResponse(false, 'This account is already logged in on another device.', null, 403);
                 }
 
-                // Update or set the device_id for this session
                 $user->device_id = $deviceId;
+                if ($request->filled('device_token')) {
+                    $user->device_token = $request->device_token;
+                }
                 $user->save();
 
-                $user['token'] = $user->createToken('user', [], now()->addDays(7))->plainTextToken;
+                $user['token'] = $user->createToken('user', ['*'], now()->addDays(30))->plainTextToken;
 
                 return apiResponse(true,'Login Successful',$user,200);
 
@@ -164,65 +150,46 @@ class UserController extends Controller
         $data=User::pluck('name');
         return apiResponse(true,'pluck data',$data,200);
     }
-    public function destroyMultiple(Request $request)
+    public function destroyMultiple(DeleteUsersRequest $request)
     {
-        // Validate the request
-        $validator = Validator::make($request->all(), [
-            'ids' => 'required|array',
-            'ids.*' => 'exists:users,id', // Ensure each ID exists in the users table
-        ]);
-
-        if ($validator->fails()) {
-            return apiValidateResponse($validator);
-        }
-
-        // Delete the users
         User::destroy($request->ids);
 
         return apiResponse(true,'Users deleted successfully.',null,200);
     }
-    public function forgotPassword(Request $request){
-        $validate=Validator::make($request->all(),[
-            'email'=>'required|email|exists:users,email',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function forgotPassword(ForgotPasswordRequest $request){
         try{
-            return DB::transaction( function() use($request){
-
-                $user=User::where('email',$request->email)->first();
-                $otp= rand(100000,999999);
-                $user->otp=$otp;
+            return DB::transaction(function () use ($request) {
+                $user = User::where('email', $request->email)->first();
+                $otp = (string) rand(100000, 999999);
+                $user->otp = Hash::make($otp);
                 $user->otp_expires_at = now()->addMinutes(2);
+                $user->password_reset_verified_at = null;
                 $user->save();
-                $data=Mail::to($request->email)->send(new ForgotPasswordEmail($otp));
-                if(!$data){
-                    return apiResponse(false,'Email not sent',null,400);
+
+                try {
+                    Mail::to($request->email)->send(new ForgotPasswordEmail($otp));
+                } catch (TransportExceptionInterface $e) {
+                    report($e);
+                    throw new \RuntimeException(
+                        'Unable to send OTP email. Verify SMTP settings: MAIL_USERNAME and MAIL_FROM_ADDRESS must be the same Hostinger mailbox, and use MAIL_ENCRYPTION=ssl with port 465.'
+                    );
                 }
-                return apiResponse(true,'Please visit your email for OTP',null,200);
+
+                return apiResponse(true, 'Please visit your email for OTP', null, 200);
             });
         }catch(\Exception $e){
             return apiExceptionResponse($e);
         }
     }
     //OTP verify
-    public function checkOtp(Request $request)
+    public function checkOtp(VerifyOtpRequest $request)
     {
-        // Validate the request input
-        $validate = Validator::make($request->all(), [
-            'email' => 'required|email|exists:users,email',
-            'otp' => 'required|string',
-        ]);
-        if ($validate->fails()) {
-            return apiValidateResponse($validate);
-        }
         try {
-            return Db::transaction(function() use($request){
+            return DB::transaction(function() use($request){
                 // Find the user by email
                 $user = User::where('email', $request->email)->first();
                 // Check if the entered OTP matches the stored OTP
-                if ($user->otp !== $request->otp) {
+                if (! Hash::check($request->otp, $user->otp)) {
                     return apiResponse(false, 'Invalid OTP.', null, 400);
                 }
                 // Check if the OTP has expired
@@ -233,8 +200,9 @@ class UserController extends Controller
                     $user->save();
                     return apiResponse(false, 'OTP has expired. Please request a new one.', null, 400);
                 }
-                $user->otp = null; // Clear the OTP after successful verification
-                $user->otp_expires_at = null; // Clear the expiration time
+                $user->otp = null;
+                $user->otp_expires_at = null;
+                $user->password_reset_verified_at = now();
                 $user->save();
 
                 return apiResponse(true, 'OTP verified successfully. You can now reset your password.', null, 200);
@@ -244,21 +212,20 @@ class UserController extends Controller
         }
     }
 //Reset password
-    public function resetPassword(Request $request){
-        $validate=Validator::make($request->all(),[
-            'email'=>'required|email|exists:users,email',
-            'password'=>'required|min:6|confirmed',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function resetPassword(ResetPasswordRequest $request){
         try {
             return DB::transaction(function () use ($request){
-                $user=User::where('email',$request->email)->first();
-                if(!$user){
+                $user = User::where('email', $request->email)->first();
+                if (!$user) {
                     return apiNotFound('User not found');
                 }
-                $user->password=Hash::make($request->password);
+
+                if (!$user->password_reset_verified_at || $user->password_reset_verified_at->lt(now()->subMinutes(10))) {
+                    return apiResponse(false, 'OTP verification required before resetting password.', null, 403);
+                }
+
+                $user->password = Hash::make($request->password);
+                $user->password_reset_verified_at = null;
                 $user->save();
                 return apiResponse(true,'Password reset successfully.',null,200);
             });
@@ -266,5 +233,49 @@ class UserController extends Controller
             return apiExceptionResponse($e);
         }
     }
+
+
+    
+   public function adminRegisterUser(AdminRegisterUserRequest $request){
+        try {
+            return DB::transaction(function () use($request){
+
+                $data=new User();
+                $data->name=$request->full_name;
+                $data->email=$request->email;
+                $data->city=$request->city;
+                $data->phone=$request->phone;
+                $data->password=Hash::make($request->password);
+
+                $data->save();
+                return apiResponse(true, 'User registered successfully.', $data, 200);
+            });
+            }catch(\Exception $e){
+                return apiExceptionResponse($e);
+            }
+  }
+
+   public function adminUpdateUser(AdminUpdateUserRequest $request, $id) {
+    try {
+        return DB::transaction(function () use ($request, $id) {
+            $user = User::find($id);
+
+            if (!$user) {
+                return apiNotFound('User not found');
+            }
+            $user->name = $request->full_name;
+            $user->email = $request->email;
+            $user->city = $request->city;
+            $user->phone = $request->phone;
+            if ($request->filled('password')) {
+                $user->password = Hash::make($request->password);
+            }
+            $user->save();
+            return apiResponse(true, 'User updated successfully.', $user, 200);
+        });
+    } catch (\Exception $e) {
+        return apiExceptionResponse($e);
+    }
+}
 
 }

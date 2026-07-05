@@ -3,59 +3,44 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ImageUploadHelper;
+use App\Http\Requests\Course\StoreCourseRequest;
+use App\Http\Requests\Course\UpdateCourseRequest;
 use App\Models\Course;
 use App\Models\CourseBuy;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
+use App\Jobs\SendPushNotificationJob;
 
 class CourseController extends Controller
 {
-    //Create Courses
-    public function create(Request $request){
-        $validate=Validator::make($request->all(),[
-            'title'=>'required|string|max:255|unique:courses',
-            'description'=>'required|string|max:255',
-            'price'=>'required',
-            'thumbnail'=>'required|image|mimes:webp,jpeg,png,jpg,gif,svg|max:2048',
-            'is_paid'=>['required',Rule::in([0,1])],
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function create(StoreCourseRequest $request){
         try {
             return DB::transaction(function () use ($request){
                 $data=new Course();
                 $data->title=$request->title;
                 $data->description=$request->description;
+                $data->author=$request->author;
                 $data->price=$request->price;
                 $data->is_paid=$request->is_paid;
                 if($request->hasFile('thumbnail')){
-                    $file=$request->file('thumbnail');
-                    $data->thumbnail=ImageUploadHelper::fileUpload($file,Course::DIRECTORY);
-                    $data->save();
-                    return apiResponse(true,'Course created!',$data,200);
+                    $data->thumbnail=ImageUploadHelper::fileUpload($request->file('thumbnail'), Course::DIRECTORY);
                 }
+                $data->save();
+
+                SendPushNotificationJob::dispatch(
+                    $data->title,
+                    "A new course {$data->title} has been added."
+                );
+
+                return apiResponse(true, 'Course created and notifications sent!', $data, 200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
 
-// Update course by admin using id
-    public function update(Request $request,$id){
-        $validate=Validator::make($request->all(),[
-            'title'=>'required|string|max:255|unique:courses,title,'. $id,
-            'description'=>'required|string|max:255',
-            'price'=>'required',
-            'thumbnail'=>'nullable|image|mimes:webp,jpeg,png,jpg,gif,svg|max:2048',
-            'is_paid'=>['required',Rule::in([0,1])],
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function update(UpdateCourseRequest $request, $id){
         try {
             return DB::transaction(function () use ($request, $id) {
                 $data = Course::find($id);
@@ -64,28 +49,26 @@ class CourseController extends Controller
                 }
                 $data->title = $request->title;
                 $data->description = $request->description;
+                $data->author = $request->author;
                 $data->price = $request->price;
                 $data->is_paid = $request->is_paid;
-                $thumbnail='';
                 if ($request->hasFile('thumbnail')) {
                     if ($data->thumbnail) {
                         $file = public_path($data->thumbnail);
                         if (file_exists($file)) {
                             unlink($file);
                         }
-                        $file = $request->file('thumbnail');
-                        $data->thumbnail = ImageUploadHelper::fileUpload($file, Course::DIRECTORY);
                     }
+                    $data->thumbnail = ImageUploadHelper::fileUpload($request->file('thumbnail'), Course::DIRECTORY);
                 }
                 $data->save();
                 return apiResponse(true, 'Course updated Successfully!', $data, 200);
-
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
-    // delete course by admin using id
+
     public function delete($id){
         $data=Course::find($id);
         if (!$data) {
@@ -96,16 +79,16 @@ class CourseController extends Controller
             if (file_exists($file)) {
                 unlink($file);
             }
-            $data->delete();
-            return apiResponse(true, 'Course deleted successfully!', null, 200);
         }
+        $data->delete();
+        return apiResponse(true, 'Course deleted successfully!', null, 200);
     }
-    //Get all course list
+
     public function getCourses(){
         $data=Course::all();
         return apiResponse(true,'Courses fetched!',$data,200);
     }
-    //Get course by id
+
     public function getCourse($id){
         $data=Course::find($id);
         if (!$data) {
@@ -113,20 +96,20 @@ class CourseController extends Controller
         }
         return apiResponse(true,'Course fetched!',$data,200);
     }
-    //Get Paid courses
+
     public function getPaidCourses(){
         $data=Course::where('is_paid',1)->get();
         return apiResponse(true,'Paid courses fetched!',$data,200);
     }
-    //Get free course
+
     public function getFreeCourses(){
         $data=Course::Where('is_paid',0)->get();
         return apiResponse(true,'Free courses fetched!',$data,200);
     }
+
     public function show($id)
     {
         $data = Course::WithSyllabus($id);
-        $course = Course::find($id);
         if (!$data) {
             return apiNotFound('Course not found');
         }
@@ -135,19 +118,18 @@ class CourseController extends Controller
             if(!empty($check)){
                 if ($check['status'] == 1) {
                     $data['syllabusView'] = 'approved';
-                } elseif ($check['status'] == 0 || $check['status'] == 2)
+                } elseif ($check['status'] == 0 || $check['status'] == 2) {
                     $data['syllabusView'] = 'pending';
-                else{
+                } else{
                     $data['syllabusView'] = 'rejected';
                 }
-
+            }else{
+                $data['syllabusView'] = 'buy';
             }
-
         }
         if ($data->is_paid == 0) {
             $data['syllabusView'] = 'free';
         }
         return apiResponse(true, 'Course fetched!', $data, 200);
     }
-
 }

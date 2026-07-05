@@ -27,7 +27,13 @@ if (!function_exists('apiExceptionResponse')) {
 
     function apiExceptionResponse($e)
     {
-        return apiResponse(false, "Error -" . $e->getMessage(), null, 500);
+        report($e);
+
+        $message = app()->isProduction()
+            ? 'Something went wrong.'
+            : 'Error - ' . $e->getMessage();
+
+        return apiResponse(false, $message, null, 500);
     }
 }
 if (!function_exists('apiValidateResponse')) {
@@ -42,5 +48,24 @@ if (!function_exists('apiNotFound')) {
     function apiNotFound($message, $code = 404)
     {
         return apiResponse(false, $message, null, $code);
+    }
+}
+
+if (!function_exists('mediaUrl')) {
+
+    /**
+     * Build a public URL for a stored file path (e.g. storage/banner/foo.jpg).
+     */
+    function mediaUrl(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+
+        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+            return $path;
+        }
+
+        return rtrim(config('app.url'), '/') . '/' . ltrim($path, '/');
     }
 }

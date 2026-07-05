@@ -12,7 +12,7 @@ class Syllabus extends Model
     const THUMBNAIL_DIRECTORY='storage/thumbnails/';
     protected $table = 'syllabi';
     protected $fillable = [
-        'course_id','name','file',
+        'course_id', 'name', 'file', 'thumbnail',
     ];
     public function course(){
         return $this->belongsTo(Course::class);

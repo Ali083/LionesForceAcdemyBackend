@@ -14,12 +14,19 @@ class ImageUploadHelper
      * @param  string  $directory
      * @return string|null
      */
-    public static function fileUpload(UploadedFile $file, $directory )
+    public static function fileUpload(UploadedFile $file, $directory)
     {
-            $fileName = time() . '.' . $file->getClientOriginalName();
-            $file->move(public_path($directory), $fileName);
-            $pathfile=$directory . $fileName;
-            return $pathfile;
+        $extension = $file->getClientOriginalExtension();
+        $fileName = time() . '_' . \Illuminate\Support\Str::uuid() . ($extension ? '.' . $extension : '');
+        $destDir = public_path(rtrim($directory, '/') . '/');
+
+        if (! is_dir($destDir)) {
+            mkdir($destDir, 0755, true);
+        }
+
+        $file->move($destDir, $fileName);
+
+        return rtrim($directory, '/') . '/' . $fileName;
     }
 
    public static function formatPhone($phone, )

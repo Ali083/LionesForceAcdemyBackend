@@ -3,17 +3,25 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ImageUploadHelper;
+use App\Http\Requests\Banner\StoreBannerRequest;
+use App\Http\Requests\Banner\UpdateBannerRequest;
 use App\Models\Banner;
+use App\Models\CustomNotification;
+use App\Services\PushNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 
 class BanerController extends Controller
 {
+    public function __construct(private PushNotificationService $pushNotifications)
+    {
+    }
+
     public function index(Request $request){
         $banners= Banner::all();
         return apiResponse(true,'All banner',$banners,200);
     }
+
     public function show(Request $request, $id){
         $banner=Banner::find($id);
         if(!$banner){
@@ -21,39 +29,38 @@ class BanerController extends Controller
         }
         return apiResponse(true,'Banner found',$banner,200);
     }
-    public function store(Request $request){
-        $validate=Validator::make($request->all(),[
-            'banner'=>'required|mimes:jpeg,png,jpg,gif,svg|max:2048',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+
+    public function store(StoreBannerRequest $request){
         try {
             return DB::transaction( function() use($request){
                 $directory='storage/banner/';
                 $data=new Banner();
                 if ($request->hasFile('banner')) {
-                    $data->banner = ImageUploadHelper::fileUpload($request->file('banner'), Banner::DIRECTORY);
+                    $data->banner = ImageUploadHelper::fileUpload($request->file('banner'), $directory);
                     $data->save();
                 }
-        $data->save();
-        return apiResponse(true,'Banner created',$data,200);
-        });
+
+                $this->pushNotifications->broadcast(
+                    'New Banner',
+                    'A new banner has been added.',
+                    [
+                        'banner_id' => $data->id,
+                        'type' => CustomNotification::PUBLIC,
+                    ]
+                );
+
+                return apiResponse(true,'Banner created',$data,200);
+            });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
-    public function update(Request $request, $id){
-        $validate=Validator::make($request->all(),[
-            'banner'=>'required|mimes:jpeg,png,jpg,gif,svg|max:2048',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
-        try {
 
+    public function update(UpdateBannerRequest $request, $id){
+        try {
             return DB::transaction(function() use ($request,$id){
                 $banner=Banner::find($id);
+                $directory='storage/banner/';
                 if(!$banner){
                     return apiNotFound('Banner not found');
                 }
@@ -63,16 +70,17 @@ class BanerController extends Controller
                         if (file_exists($file)) {
                             unlink($file);
                         }
-                        $banner->banner = ImageUploadHelper::fileUpload($request->file('banner'), Banner::DIRECTORY);
-                        $banner->save();
-                        return apiResponse(true,'Banner updated successfully',$banner,200);
                     }
+                    $banner->banner = ImageUploadHelper::fileUpload($request->file('banner'), $directory);
+                    $banner->save();
                 }
+                return apiResponse(true,'Banner updated successfully',$banner,200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
+
     public function destroy($id){
         $banner=Banner::find($id);
         if(!$banner){
@@ -83,8 +91,9 @@ class BanerController extends Controller
             if (file_exists($file)) {
                 unlink($file);
             }
-            $banner->delete();
-            return apiResponse(true,'Banner deleted successfully',null,200);
         }
+        CustomNotification::where('banner_id',$id)->delete();
+        $banner->delete();
+        return apiResponse(true,'Banner deleted successfully',null,200);
     }
 }

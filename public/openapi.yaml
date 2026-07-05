@@ -1,0 +1,1329 @@
+openapi: 3.0.3
+info:
+  title: Lion Forces Academy API
+    ## Demo / test credentials (after `php artisan db:seed`)
+    | Role | Email | Password | device_id |
+    |------|-------|----------|-----------|
+    | Admin | admin@lionsforcesacademy.com | admin123456 | — |
+    | User #1 | alikhanbloch1233@gmail.com | 123456789 | xyz |
+    | User #2–20 | student01@demo.lionsforcesacademy.com … student20@ | 123456789 | device-01 … device-20 |
+
+    Seeded data includes: 13 courses, 26 syllabi, 3 banners, 15 purchases, 5 assignments, 4 quizzes (16 questions), notifications.
+  version: 1.0.0
+  description: |
+    Complete API documentation for the Lion Forces Academy LMS / course marketplace backend.
+
+    **Base URL:** `{server}/api`
+
+    ## Authentication
+    | Role | Login endpoint | Header |
+    |------|----------------|--------|
+    | User | `POST /login` | `Authorization: Bearer {user_token}` |
+    | Admin | `POST /admin/login` | `Authorization: Bearer {admin_token}` |
+
+    User tokens expire in **30 days**. Admin tokens expire in **7 days**.
+
+    Token name must match route guard (`user` vs `admin`) — enforced by `checkAuthType` middleware.
+
+    ## Password reset (public — no Bearer token)
+    1. `POST /password/forgot` → OTP sent (rate limit 5/min)
+    2. `POST /otp/verify` → verify OTP within 2 minutes (rate limit 5/min)
+    3. `POST /password/reset` → set new password within 10 minutes of step 2
+
+    ## Device binding
+    - Register sends `device_id` in body
+    - Login must send the **same** `device_id` in body (or `Device-ID` header)
+    - `device_token` is optional — Firebase FCM push only, **not** the same as `device_id`
+
+    ## Standard response envelope
+    ```json
+    { "status": true, "message": "...", "data": { } }
+    ```
+
+    Validation errors return `status: false` with `message` as field errors object (HTTP 422).
+
+servers:
+  - url: http://127.0.0.1:8000/api
+    description: Local (php artisan serve)
+  - url: https://issbacademy.com/backend/api
+    description: Production (issbacademy.com)
+
+tags:
+  - name: Auth
+    description: Public user registration and login
+  - name: Password Reset
+    description: Public — no Bearer token
+  - name: User - Courses
+    description: Requires user Bearer token
+  - name: User - Purchases
+    description: Requires user Bearer token
+  - name: User - Notifications
+    description: Requires user Bearer token
+  - name: Admin - Auth
+    description: Admin login/logout
+  - name: Admin - Courses
+    description: Requires admin Bearer token
+  - name: Admin - Syllabus
+    description: Requires admin Bearer token
+  - name: Admin - Banners
+    description: Requires admin Bearer token
+  - name: Admin - Users
+    description: Requires admin Bearer token
+  - name: Admin - Purchases
+    description: Requires admin Bearer token
+  - name: Admin - Stats
+    description: Requires admin Bearer token
+  - name: Admin - Assignments
+    description: Requires admin Bearer token (apiResource)
+  - name: Admin - Quizzes
+    description: Requires admin Bearer token (apiResource)
+  - name: Admin - Quiz Questions
+    description: Requires admin Bearer token (apiResource)
+
+components:
+  securitySchemes:
+    userBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+      description: Token from POST /login (token name must be `user`)
+    adminBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: Sanctum
+      description: Token from POST /admin/login (token name must be `admin`)
+
+  parameters:
+    perPage:
+      name: per_page
+      in: query
+      schema:
+        type: integer
+        default: 10
+    search:
+      name: search
+      in: query
+      schema:
+        type: string
+    idPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  responses:
+    ApiOk:
+      description: Success
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiResponse'
+    Unauthorized:
+      description: Missing or invalid token
+    ValidationError:
+      description: Validation failed (422)
+    NotFound:
+      description: Resource not found (404)
+
+  schemas:
+    ApiResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+        message:
+          oneOf:
+            - type: string
+            - type: object
+        data:
+          nullable: true
+
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password, city, phone, device_id]
+      properties:
+        full_name: { type: string, example: "Ali Abid Khan" }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6 }
+        city: { type: string, example: "Sahiwal" }
+        phone: { type: string, example: "03166988904" }
+        device_id: { type: string, example: "xyz", description: Same value required on login }
+        device_token: { type: string, description: Optional FCM token }
+
+    LoginRequest:
+      type: object
+      required: [email, password, device_id]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string }
+        device_id: { type: string, example: "xyz" }
+        device_token: { type: string, description: Optional FCM token }
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string, format: email }
+
+    VerifyOtpRequest:
+      type: object
+      required: [email, otp]
+      properties:
+        email: { type: string, format: email }
+        otp: { type: string, minLength: 6, maxLength: 6, example: "123456" }
+
+    ResetPasswordRequest:
+      type: object
+      required: [email, password, password_confirmation]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6 }
+        password_confirmation: { type: string }
+
+    AdminLoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6 }
+
+    StoreCourseRequest:
+      type: object
+      required: [title, description, price, thumbnail, is_paid]
+      properties:
+        title: { type: string, maxLength: 255 }
+        description: { type: string }
+        author: { type: string, nullable: true }
+        price: { type: number }
+        is_paid: { type: integer, enum: [0, 1], description: "0=free, 1=paid" }
+        thumbnail: { type: string, format: binary }
+
+    UpdateCourseRequest:
+      type: object
+      required: [title, description, author, price, is_paid]
+      properties:
+        title: { type: string }
+        description: { type: string }
+        author: { type: string }
+        price: { type: number }
+        is_paid: { type: integer, enum: [0, 1] }
+        thumbnail: { type: string, format: binary, description: Optional }
+
+    StoreSyllabusRequest:
+      type: object
+      required: [name, course_id, file]
+      properties:
+        name: { type: string }
+        course_id: { type: integer }
+        file: { type: string, format: binary, description: "pdf, doc, docx, xls, xlsx" }
+        thumbnail: { type: string, format: binary, description: Optional }
+
+    UpdateSyllabusRequest:
+      type: object
+      required: [name, course_id]
+      properties:
+        name: { type: string }
+        course_id: { type: integer }
+        file: { type: string, format: binary, description: Optional }
+        thumbnail: { type: string, format: binary, description: Optional }
+
+    StoreBannerRequest:
+      type: object
+      required: [banner]
+      properties:
+        banner: { type: string, format: binary, description: "jpeg, png, jpg, gif, svg — max 2MB" }
+
+    CourseBuyRequest:
+      type: object
+      required: [course_id]
+      properties:
+        course_id: { type: integer }
+
+    PaymentProofRequest:
+      type: object
+      required: [proof, trx_id]
+      properties:
+        proof: { type: string, format: binary }
+        trx_id: { type: string }
+
+    CourseBuyStatusRequest:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: ["1", "2", "3"]
+          description: "1=Accepted, 2=Pending, 3=Rejected"
+
+    EnrollUserRequest:
+      type: object
+      required: [course_id, email]
+      properties:
+        course_id: { type: integer }
+        email: { type: string, format: email }
+
+    AdminRegisterUserRequest:
+      type: object
+      required: [full_name, email, password, city, phone]
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6 }
+        city: { type: string }
+        phone: { type: string }
+
+    AdminUpdateUserRequest:
+      type: object
+      required: [full_name, email, city, phone]
+      properties:
+        full_name: { type: string }
+        email: { type: string, format: email }
+        password: { type: string, minLength: 6, description: Optional }
+        city: { type: string }
+        phone: { type: string }
+
+    DeleteUsersRequest:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: integer }
+
+    ReadNotificationRequest:
+      type: object
+      required: [id]
+      properties:
+        id: { type: integer }
+
+    StoreAssignmentRequest:
+      type: object
+      required: [course_id, title, description, deadline]
+      properties:
+        course_id: { type: integer }
+        title: { type: string }
+        description: { type: string }
+        deadline: { type: string, format: date }
+
+    StoreQuizRequest:
+      type: object
+      required: [course_id, title]
+      properties:
+        course_id: { type: integer }
+        title: { type: string }
+        time_limit: { type: integer, nullable: true, description: Minutes }
+
+    StoreQuizQuestionRequest:
+      type: object
+      required: [quiz_id, question, options, correct_answer]
+      properties:
+        quiz_id: { type: integer }
+        question: { type: string }
+        options:
+          type: array
+          minItems: 4
+          items: { type: string }
+        correct_answer: { type: string }
+
+paths:
+  # ─── Public Auth ───────────────────────────────────────────
+  /register:
+    post:
+      tags: [Auth]
+      summary: Register new user
+      description: Rate limit 10 requests/minute. No Bearer token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /login:
+    post:
+      tags: [Auth]
+      summary: User login
+      description: |
+        Rate limit 10/min. Returns user object with `token`.
+        Optional header `Device-ID` (alternative to body `device_id`).
+      security: []
+      parameters:
+        - name: Device-ID
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful — token in data
+        '403':
+          description: Blocked user or wrong device_id
+
+  /email/verify/{email}:
+    get:
+      tags: [Auth]
+      summary: Verify email address
+      security: []
+      parameters:
+        - name: email
+          in: path
+          required: true
+          schema: { type: string, format: email }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Password Reset (public) ───────────────────────────────
+  /password/forgot:
+    post:
+      tags: [Password Reset]
+      summary: Step 1 — Send OTP to email
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /otp/verify:
+    post:
+      tags: [Password Reset]
+      summary: Step 2 — Verify OTP
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyOtpRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+        '400':
+          description: Invalid or expired OTP
+
+  /password/reset:
+    post:
+      tags: [Password Reset]
+      summary: Step 3 — Set new password
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+        '403':
+          description: OTP verification required first
+
+  # ─── User (Bearer user token) ──────────────────────────────
+  /logout:
+    get:
+      tags: [Auth]
+      summary: User logout (clears device_id)
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /free/courses:
+    get:
+      tags: [User - Courses]
+      summary: List free courses (is_paid=0)
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /paid/courses:
+    get:
+      tags: [User - Courses]
+      summary: List paid courses (is_paid=1)
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /view/course/{id}:
+    get:
+      tags: [User - Courses]
+      summary: Course detail with syllabus access flag
+      description: Adds `syllabusView` — free | buy | pending | approved | rejected
+      security:
+        - userBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /by_course/{id}:
+    get:
+      tags: [User - Courses]
+      summary: Syllabus list by course (paginated)
+      security:
+        - userBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+        - $ref: '#/components/parameters/perPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/banner/all:
+    get:
+      tags: [User - Courses]
+      summary: List all banners
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /course/buy:
+    post:
+      tags: [User - Purchases]
+      summary: Request to buy a paid course
+      security:
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseBuyRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+        '409':
+          description: Already purchased
+
+  /course_buy/list:
+    get:
+      tags: [User - Purchases]
+      summary: User's course purchase list
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /paid/list/:
+    get:
+      tags: [User - Purchases]
+      summary: Paid courses with proof uploaded
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /payment_proof/upload/{id}:
+    put:
+      tags: [User - Purchases]
+      summary: Upload payment proof for a purchase
+      security:
+        - userBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PaymentProofRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/notifications:
+    get:
+      tags: [User - Notifications]
+      summary: User's private notifications
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/promo/notifications:
+    get:
+      tags: [User - Notifications]
+      summary: Public/promo notifications (broadcast)
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/notification/count:
+    get:
+      tags: [User - Notifications]
+      summary: Unread notification counts
+      description: Returns user_notification and promo_notification counts
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/notification/read:
+    post:
+      tags: [User - Notifications]
+      summary: Mark notification as read
+      security:
+        - userBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReadNotificationRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/notification/delete/{id}:
+    delete:
+      tags: [User - Notifications]
+      summary: Soft-delete a notification
+      security:
+        - userBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/clear/notification:
+    delete:
+      tags: [User - Notifications]
+      summary: Clear all user notifications
+      security:
+        - userBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Auth ────────────────────────────────────────────
+  /admin/login:
+    post:
+      tags: [Admin - Auth]
+      summary: Admin login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLoginRequest'
+      responses:
+        '200':
+          description: Admin object with token (7 day expiry)
+
+  /admin/logout:
+    get:
+      tags: [Admin - Auth]
+      summary: Admin logout
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Courses ─────────────────────────────────────────
+  /course/create:
+    post:
+      tags: [Admin - Courses]
+      summary: Create course
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StoreCourseRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /course/update/{id}:
+    put:
+      tags: [Admin - Courses]
+      summary: Update course
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateCourseRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /course/delete/{id}:
+    delete:
+      tags: [Admin - Courses]
+      summary: Delete course
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /course/all:
+    get:
+      tags: [Admin - Courses]
+      summary: List all courses
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /course/{id}:
+    get:
+      tags: [Admin - Courses]
+      summary: Get course by ID
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /admin/paidcourse/list:
+    get:
+      tags: [Admin - Courses]
+      summary: List paid courses (admin)
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Syllabus ────────────────────────────────────────
+  /syllabus/create:
+    post:
+      tags: [Admin - Syllabus]
+      summary: Add syllabus to course
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StoreSyllabusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /syllabus/update/{id}:
+    put:
+      tags: [Admin - Syllabus]
+      summary: Update syllabus
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UpdateSyllabusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /syllabus/delete/{id}:
+    delete:
+      tags: [Admin - Syllabus]
+      summary: Delete syllabus
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /syllabus/by_course/{id}:
+    get:
+      tags: [Admin - Syllabus]
+      summary: Syllabus by course (admin, paginated)
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+        - $ref: '#/components/parameters/perPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Banners ─────────────────────────────────────────
+  /banner/create:
+    post:
+      tags: [Admin - Banners]
+      summary: Create banner (sends push to all users)
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StoreBannerRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /banner/update/{id}:
+    put:
+      tags: [Admin - Banners]
+      summary: Update banner image
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/StoreBannerRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /banner/delete/{id}:
+    delete:
+      tags: [Admin - Banners]
+      summary: Delete banner
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /banner/all:
+    get:
+      tags: [Admin - Banners]
+      summary: List all banners
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /banner/{id}:
+    get:
+      tags: [Admin - Banners]
+      summary: Get banner by ID
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Users ───────────────────────────────────────────
+  /all_users:
+    get:
+      tags: [Admin - Users]
+      summary: List all users (paginated, searchable)
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/perPage'
+        - $ref: '#/components/parameters/search'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /user/{id}:
+    get:
+      tags: [Admin - Users]
+      summary: Get user by ID
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /pluck:
+    get:
+      tags: [Admin - Users]
+      summary: Get all user names only
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /admin/register/user:
+    post:
+      tags: [Admin - Users]
+      summary: Admin creates a new user
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminRegisterUserRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /admin/update/user/{id}:
+    post:
+      tags: [Admin - Users]
+      summary: Admin updates a user
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdateUserRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /delete/users:
+    delete:
+      tags: [Admin - Users]
+      summary: Bulk delete users
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeleteUsersRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Purchases ───────────────────────────────────────
+  /coursebuy/list:
+    get:
+      tags: [Admin - Purchases]
+      summary: All course purchases (paginated, searchable)
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/perPage'
+        - $ref: '#/components/parameters/search'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /coursebuy/status_update/{id}:
+    put:
+      tags: [Admin - Purchases]
+      summary: Update purchase status
+      description: "1=Accepted, 2=Pending, 3=Rejected — sends push notification"
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CourseBuyStatusRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /coursebuy/details/{id}:
+    get:
+      tags: [Admin - Purchases]
+      summary: Purchase detail with user and course
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /admin/enrolluser:
+    post:
+      tags: [Admin - Purchases]
+      summary: Manually enroll user in course (auto-accepted)
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollUserRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+        '409':
+          description: Already enrolled
+
+  /admin/user/list/bycourse/{id}:
+    get:
+      tags: [Admin - Purchases]
+      summary: Users enrolled in a course
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/idPath'
+        - $ref: '#/components/parameters/perPage'
+        - $ref: '#/components/parameters/search'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Stats ───────────────────────────────────────────
+  /statics:
+    get:
+      tags: [Admin - Stats]
+      summary: Dashboard statistics
+      description: Returns total_user, total_course, total_sale, today/yesterday/month sales
+      security:
+        - adminBearer: []
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Assignments (apiResource) ───────────────────────
+  /assignments:
+    get:
+      tags: [Admin - Assignments]
+      summary: List assignments
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/perPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    post:
+      tags: [Admin - Assignments]
+      summary: Create assignment
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreAssignmentRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /assignments/{assignment}:
+    get:
+      tags: [Admin - Assignments]
+      summary: Get assignment
+      security:
+        - adminBearer: []
+      parameters:
+        - name: assignment
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    put:
+      tags: [Admin - Assignments]
+      summary: Update assignment
+      security:
+        - adminBearer: []
+      parameters:
+        - name: assignment
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreAssignmentRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    patch:
+      tags: [Admin - Assignments]
+      summary: Update assignment (partial)
+      security:
+        - adminBearer: []
+      parameters:
+        - name: assignment
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreAssignmentRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    delete:
+      tags: [Admin - Assignments]
+      summary: Delete assignment
+      security:
+        - adminBearer: []
+      parameters:
+        - name: assignment
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Quizzes (apiResource) ───────────────────────────
+  /quizzes:
+    get:
+      tags: [Admin - Quizzes]
+      summary: List quizzes
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/perPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    post:
+      tags: [Admin - Quizzes]
+      summary: Create quiz
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreQuizRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  /quizzes/{quiz}:
+    get:
+      tags: [Admin - Quizzes]
+      summary: Get quiz
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    put:
+      tags: [Admin - Quizzes]
+      summary: Update quiz
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreQuizRequest'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    patch:
+      tags: [Admin - Quizzes]
+      summary: Update quiz (partial)
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                course_id: { type: integer }
+                title: { type: string }
+                time_limit: { type: integer, nullable: true }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    delete:
+      tags: [Admin - Quizzes]
+      summary: Delete quiz
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+
+  # ─── Admin Quiz Questions (apiResource) ────────────────────
+  /quiz-questions:
+    get:
+      tags: [Admin - Quiz Questions]
+      summary: List quiz questions
+      security:
+        - adminBearer: []
+      parameters:
+        - $ref: '#/components/parameters/perPage'
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    post:
+      tags: [Admin - Quiz Questions]
+      summary: Create quiz question
+      security:
+        - adminBearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StoreQuizQuestionRequest'
+      responses:
+        '201':
+          $ref: '#/components/responses/ApiOk'
+
+  /quiz-questions/{quiz_question}:
+    get:
+      tags: [Admin - Quiz Questions]
+      summary: Get quiz question
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz_question
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    put:
+      tags: [Admin - Quiz Questions]
+      summary: Update quiz question
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz_question
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quiz_id: { type: integer }
+                question: { type: string }
+                options:
+                  type: array
+                  minItems: 4
+                  items: { type: string }
+                correct_answer: { type: string }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    patch:
+      tags: [Admin - Quiz Questions]
+      summary: Update quiz question (partial)
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz_question
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quiz_id: { type: integer }
+                question: { type: string }
+                options:
+                  type: array
+                  minItems: 4
+                  items: { type: string }
+                correct_answer: { type: string }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'
+    delete:
+      tags: [Admin - Quiz Questions]
+      summary: Delete quiz question
+      security:
+        - adminBearer: []
+      parameters:
+        - name: quiz_question
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          $ref: '#/components/responses/ApiOk'

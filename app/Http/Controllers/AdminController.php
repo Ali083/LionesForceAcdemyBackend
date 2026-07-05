@@ -2,24 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Admin\AdminLoginRequest;
 use App\Models\Admin;
-use Illuminate\Contracts\Support\ValidatedData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
 
 class AdminController extends Controller
 {
-    public function login(Request $request){
-        $validate=Validator::make($request->all(),[
-            'email'=>'required|email|unique:users',
-            'password'=>'required|min:6'
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function login(AdminLoginRequest $request){
         try {
             return DB::transaction(function () use ($request){
                 $user=Admin::where('email',$request->email)->first();

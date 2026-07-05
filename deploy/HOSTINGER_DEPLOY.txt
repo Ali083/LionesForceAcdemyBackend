@@ -1,0 +1,160 @@
+================================================================================
+  LION FORCES ACADEMY — HOSTINGER DEPLOY GUIDE
+================================================================================
+
+AUTOMATIC DEPLOY (CI/CD — recommended after first manual setup)
+----------------------------------------------------------------
+  Workflow file: .github/workflows/deploy-hostinger.yml
+  On every push to `main`: run tests -> rsync code -> migrate + cache on server.
+
+  ONE-TIME GitHub setup (repo -> Settings -> Secrets and variables -> Actions):
+    HOSTINGER_SSH_HOST     e.g. ssh.hostinger.com  (and from hPanel -> SSH Access)
+    HOSTINGER_SSH_USER     e.g. u123456789
+    HOSTINGER_SSH_PORT     usually 65002 on Hostinger (not 22)
+    HOSTINGER_SSH_KEY      full private key (PEM) — generate a deploy key pair
+
+  Generate deploy key (on your PC):
+    ssh-keygen -t ed25519 -C "github-deploy-issbacademy" -f deploy_key -N ""
+    Public key  -> hPanel -> SSH Access -> Add SSH key
+    Private key -> GitHub secret HOSTINGER_SSH_KEY (entire file including BEGIN/END)
+
+  Server must already have:
+    ~/domains/issbacademy.com/public_html/backend/.env configured
+    Firebase JSON in ~/domains/issbacademy.com/public_html/backend/storage/firebase/
+    First manual run of ./deploy/hostinger-setup.sh (once)
+
+  Push to main branch to deploy. View progress: GitHub -> Actions tab.
+
+  Files NEVER uploaded by CI (stay on server only):
+    .env, vendor (installed on server), user uploads in public/storage/*, Firebase credentials
+
+LIVE URLS (production)
+--------------------
+  Health:     https://issbacademy.com/backend/
+  API base:   https://issbacademy.com/backend/api/
+  Swagger:    https://issbacademy.com/backend/api/docs
+  File URLs:  https://issbacademy.com/backend/storage/banner/...
+              https://issbacademy.com/backend/storage/syllabus/...
+
+FILES IN deploy/ FOLDER
+-----------------------
+  env.production.template   -> copy to .env on server
+  hostinger-setup.sh        -> run on server via SSH
+  package-for-hostinger.ps1 -> run on Windows to create upload zip
+  public_html/index.php     -> put in Hostinger public_html
+  public_html/.htaccess     -> put in Hostinger public_html
+
+================================================================================
+STEP 1 — PACKAGE ON YOUR PC (Windows)
+================================================================================
+  cd c:\xampp\htdocs\backend
+  powershell -ExecutionPolicy Bypass -File deploy\package-for-hostinger.ps1
+
+  Output zip: deploy\output\lionforces-backend-YYYYMMDD-HHMM.zip
+
+================================================================================
+STEP 2 — UPLOAD TO HOSTINGER
+================================================================================
+  A) hPanel -> Files -> File Manager
+  B) Upload/extract full Laravel project to:
+       /home/USER/domains/issbacademy.com/public_html/backend/
+  C) DO NOT upload local .env file
+
+  Folder structure:
+    /home/USER/domains/issbacademy.com/public_html/backend/   (full Laravel app)
+      index.php, .htaccess, app/, routes/, public/storage/, ...
+
+================================================================================
+STEP 3 — SSH SETUP (Hostinger -> Advanced -> SSH Access)
+================================================================================
+  ssh u123456789@your-hostinger-ssh-host
+
+  cd ~/domains/issbacademy.com/public_html/backend
+  cp deploy/env.production.template .env
+  nano .env    (edit DB, MAIL, APP_URL, FIREBASE_CREDENTIALS)
+
+  chmod +x deploy/hostinger-setup.sh
+  ./deploy/hostinger-setup.sh
+
+================================================================================
+STEP 4 — .env VALUES TO CHANGE
+================================================================================
+  APP_URL=https://issbacademy.com/backend
+  APP_DEBUG=false
+
+  DB_DATABASE=   (from hPanel -> Databases -> MySQL)
+  DB_USERNAME=
+  DB_PASSWORD=
+
+  MAIL_USERNAME=reset_password@lionsforcesacademy.com
+  MAIL_PASSWORD=   (mailbox password from hPanel -> Emails)
+  MAIL_FROM_ADDRESS="reset_password@lionsforcesacademy.com"
+
+  FIREBASE_CREDENTIALS=/home/USER/domains/issbacademy.com/public_html/backend/storage/firebase/your-file.json
+
+  QUEUE_CONNECTION=database   (for push notification jobs)
+
+================================================================================
+STEP 5 — ROOT .htaccess (file upload/download)
+================================================================================
+  The project root .htaccess must be present at public_html/backend/.htaccess
+  It serves uploaded files from public/storage/ at URL /backend/storage/*
+
+  Upload directories (created automatically on deploy):
+    public/storage/banner/
+    public/storage/courses/
+    public/storage/syllabus/
+    public/storage/thumbnails/
+    public/storage/proof/
+
+  After changing APP_URL on server, run:
+    php artisan config:clear && php artisan config:cache
+
+================================================================================
+STEP 6 — FIREBASE (manual upload)
+================================================================================
+  Upload JSON via File Manager to:
+    /domains/issbacademy.com/public_html/backend/storage/firebase/lionforcesacademy-xxxxx.json
+
+  Set full path in .env FIREBASE_CREDENTIALS
+
+================================================================================
+STEP 7 — QUEUE WORKER (push notifications)
+================================================================================
+  hPanel -> Advanced -> Cron Jobs -> add:
+    * * * * * cd /home/USER/domains/issbacademy.com/public_html/backend && php artisan schedule:run >> /dev/null 2>&1
+
+  For queue (Hostinger cron every minute):
+    * * * * * cd /home/USER/domains/issbacademy.com/public_html/backend && php artisan queue:work --stop-when-empty >> /dev/null 2>&1
+
+  Or keep QUEUE_CONNECTION=sync (no worker, runs inline — simpler but slower)
+
+================================================================================
+STEP 8 — HOSTINGER PANEL SETTINGS
+================================================================================
+  1) PHP version: 8.1 or 8.2 (hPanel -> Advanced -> PHP Configuration)
+  2) SSL: enable for issbacademy.com
+  3) Disable bot protection / WAF for /backend/api/* (fixes mobile Bot Verification error)
+  4) Increase upload limits if needed (hPanel -> PHP Configuration):
+       upload_max_filesize = 64M
+       post_max_size = 64M
+  5) Do NOT run php artisan db:seed on production (demo data only for local)
+
+================================================================================
+STEP 9 — TEST AFTER DEPLOY
+================================================================================
+  https://issbacademy.com/backend/              -> {"status":true,"message":"API is running"}
+  POST https://issbacademy.com/backend/api/admin/login
+  POST https://issbacademy.com/backend/api/login
+  GET  https://issbacademy.com/backend/storage/banner/YOUR_FILE.jpg  -> uploaded image
+
+  Mobile app base URL:
+    https://issbacademy.com/backend/api/
+
+================================================================================
+LOGIN CREDENTIALS (production — create real admin in DB, NOT demo seeder)
+================================================================================
+  Create admin manually in phpMyAdmin admins table OR run one-time tinker on server.
+  Do not use demo seeder passwords on live server.
+
+================================================================================

@@ -3,18 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Helpers\ImageUploadHelper;
+use App\Http\Requests\CourseBuy\EnrollUserRequest;
+use App\Http\Requests\CourseBuy\StoreCourseBuyRequest;
+use App\Http\Requests\CourseBuy\UpdateCourseBuyStatusRequest;
+use App\Http\Requests\CourseBuy\UploadPaymentProofRequest;
 use App\Models\Course;
 use App\Models\CourseBuy;
-use App\Models\Notification;
 use App\Models\User;
+use App\Services\PushNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rule;
 
 class CourseBuyController extends Controller
 {
+    public function __construct(private PushNotificationService $pushNotifications)
+    {
+    }
+
     public function index(Request $request)
     {
         $search = $request->query('search');
@@ -26,26 +32,21 @@ class CourseBuyController extends Controller
                         ->orWhere('email', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%");
                 })->orWhereHas('course', function ($query) use ($search) {
-                        $query->where('title', 'like', "%{$search}%"); // Replace 'title' with the correct column name for the course name
+                        $query->where('title', 'like', "%{$search}%")
+                        ->orWhere('author', 'like', "%{$search}%");
                     });
-            })->whereNotNull('proof')->whereNotNull('trx_id')->orderBy('created_at','desc')->paginate($perPage);
+            })->orderBy('created_at','desc')->paginate($perPage);
         return apiResponse(true, 'All Course Buys', $data, 200);
     }
 
-
-    public function create(Request $request){
-        $validate=Validator::make($request->all(),[
-            'course_id'=>'required|exists:courses,id',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function create(StoreCourseBuyRequest $request){
         try {
             return DB::transaction(function () use ($request) {
-               $user_id=Auth::guard('user')->user()->id;
+               $user = Auth::guard('user')->user();
+               $user_id = $user->id;
                $check=CourseBuy::where('course_id',$request->course_id)->where('user_id',$user_id)->first();
                if ($check) {
-                   return apiResponse(false,'User already buy this course',null,200);
+                   return apiResponse(false, 'User already buy this course', null, 409);
                }
                $course=Course::find($request->course_id);
                $data=new CourseBuy();
@@ -53,64 +54,62 @@ class CourseBuyController extends Controller
                $data->course_id=$request->course_id;
                $data->price=$course->price;
                $data->save();
-               $notification=new Notification();
-               $notification->couser_id=$request->course_id;
-               $notification->user_id=$user_id;
-               $notification->title='Enrollment In New Course';
-               $notification->body='Your Enrollment In New Course is Successfully Created. Please proceed next to complete payment.';
-               $notification->save();
+
+               $this->pushNotifications->sendToUser(
+                   $user,
+                   'Course Purchase Submitted',
+                   "Your request to purchase {$course->title} has been submitted successfully."
+               );
+
                return apiResponse(true,'Thanks for Course Buy please provide the payment Proof.',$data,200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
-    public function statusUpdate(Request $request,$id){
-        $validate=Validator::make($request->all(),[
-            'status'=>['required',Rule::in([CourseBuy::ACCEPTED,CourseBuy::PENDING,CourseBuy::REJECTED])],
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+
+    public function statusUpdate(UpdateCourseBuyStatusRequest $request, $id){
         try {
             return DB::transaction(function () use ($request,$id) {
                 $data=CourseBuy::find($id);
                 if(!$data){
-                    return apiNotFound('Course Buy not found.');
+                    return apiNotFound('Course purchase request not found');
                 }
+                $message = 'Course purchase request updated';
                 if($request->status==CourseBuy::ACCEPTED){
-                    if($data->proof == null && $data->trx_id == null){
-                        return apiResponse(true,'Course Buy not Accepted',$data,200);
-                    }
                     $data->status=$request->status;
                     $data->save();
-                    return apiResponse(true,'Course Buy Accepted',$data,200);
+                     $message='Course purchase request Accepted';
                 }
                 if($request->status==CourseBuy::PENDING){
                     $data->status=$request->status;
                     $data->save();
-                    return apiResponse(true,'Course Buy Pending',$data,200);
+                     $message='Course purchase request status updated to Pending';
                 }
                 if($request->status==CourseBuy::REJECTED){
                     $data->status=$request->status;
                     $data->save();
-                    return apiResponse(true,'Course Buy Rejected',$data,200);
+                    $message='Course purchase request Rejected';
+                }
+                $user=User::where('id',$data->user_id)->first();
+                $course=Course::where('id',$data->course_id)->first();
+
+                if ($user && $course) {
+                    $this->pushNotifications->sendToUser(
+                        $user,
+                        $message,
+                        "{$course->title} — {$message}"
+                    );
                 }
 
+                return apiResponse(true,$message,$data,200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
 
-    public function uploadProof(Request $request,$id){
-        $validate=Validator::make($request->all(),[
-            'proof'=>'required|mimes:svg,png,jpg,jpeg,gif,webp|max:2048',
-            'trx_id'=>'required',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function uploadProof(UploadPaymentProofRequest $request, $id){
         try {
             return DB::transaction(function () use ($request,$id) {
                 $data=CourseBuy::find($id);
@@ -124,29 +123,31 @@ class CourseBuyController extends Controller
                             unlink($prevous_file);
                         }
                     }
-                    $file = $request->file('proof');
-                    $data->proof = ImageUploadHelper::fileUpload($file, CourseBuy::DIRECTORY);
+                    $data->proof = ImageUploadHelper::fileUpload($request->file('proof'), CourseBuy::DIRECTORY);
                     $data->trx_id=$request->trx_id;
                     $data->save();
                     return apiResponse(true,'Payment Proof successfully uploaded.',$data,200);
                 }
+
+                return apiResponse(false, 'Payment proof file is required.', null, 422);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
         }
     }
 
-    //user
     public function coursebuyList(){
         $user_id=Auth::guard('user')->user()->id;
-        $data=CourseBuy::WithCourse()->where('user_id',$user_id)->whereNull('proof')->whereNull('trx_id')->get();
+        $data=CourseBuy::WithCourse()->where('user_id',$user_id)->get();
         return apiResponse(true,'Course Buy list',$data,200);
     }
+
     public function buydetails(){
         $user_id=Auth::guard('user')->user()->id;
         $data=CourseBuy::WithCourse()->where('user_id',$user_id)->whereNotNull('proof')->whereNotNull('trx_id')->get();
         return apiResponse(true,'Course Buy list',$data,200);
     }
+
     public function getdetails(Request $request,$id){
         $course=CourseBuy::find($id);
         if(!$course){
@@ -156,21 +157,14 @@ class CourseBuyController extends Controller
         return apiResponse(true,' Buy course Details',$data,200);
     }
 
-    public function enrollUser(Request $request){
-        $validate=Validator::make($request->all(),[
-            'course_id'=>'required|exists:courses,id',
-            'email'=>'required|exists:users,email',
-        ]);
-        if($validate->fails()){
-            return apiValidateResponse($validate);
-        }
+    public function enrollUser(EnrollUserRequest $request){
         try {
             return DB::transaction(function () use ($request) {
                 $user=User::where('email',$request->email)->first();
                 $user_id=$user->id;
                 $check=CourseBuy::where('course_id',$request->course_id)->where('user_id',$user_id)->first();
                 if ($check) {
-                    return apiResponse(false,'User already enrolled in this course',null,200);
+                    return apiResponse(false,'User already enrolled in this course',null,409);
                 }
                 $course=Course::find($request->course_id);
                 if(!$course){
@@ -180,8 +174,15 @@ class CourseBuyController extends Controller
                 $data->user_id=$user_id;
                 $data->course_id=$request->course_id;
                 $data->price=$course->price;
-                $data->status=CourseBuy::ACCEPTED;
+                $data->status = CourseBuy::ACCEPTED;
                 $data->save();
+
+                $this->pushNotifications->sendToUser(
+                    $user,
+                    $course->title,
+                    "You have been enrolled in {$course->title}."
+                );
+
                 return apiResponse(true,'User Enrolled Successfully.',$data,200);
             });
         }catch (\Exception $e){
@@ -202,17 +203,6 @@ class CourseBuyController extends Controller
                         ->orWhere('email', 'like', "%$search%");
                 });
             })->paginate($perPage);
-        return apiResponse(true,'User By Course Enrolled List',$data,200
-        );
+        return apiResponse(true,'User By Course Enrolled List',$data,200);
     }
-
-    public function getNotifications(Request $request){
-        $user_id=Auth::guard('user')->user()->id;
-        $data=Notification::where('user_id',$user_id)->get();
-        if(!$data){
-            return apiNotFound('Notifications not found.');
-        }
-        return apiResponse(true,'Notifications',$data,200);
-    }
-
 }
