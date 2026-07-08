@@ -24,14 +24,15 @@ use App\Http\Controllers\NotificationController;
 |
 */
 
-Route::post('/register',[UserController::class,'register'])->middleware('throttle:10,1');
-Route::post('/login',[UserController::class,'login'])->middleware('throttle:10,1');
+Route::post('/register',[UserController::class,'register']);
+Route::post('/login',[UserController::class,'login']);
 Route::post('/password/forgot',[UserController::class,'forgotPassword'])->middleware('throttle:5,1');
 Route::get('/email/verify/{email}',[UserController::class,'emailverify']);
 Route::post('/otp/verify',[UserController::class,'checkOtp'])->middleware('throttle:5,1');
 Route::post('/password/reset',[UserController::class,'resetPassword']);
 Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/logout',[UserController::class,'logout']);
+    Route::get('/user/profile',[UserController::class,'profile']);
     Route::get('/free/courses',[CourseController::class,'getFreeCourses']);
     Route::get('/paid/courses',[CourseController::class,'getPaidCourses']);
     Route::get('/by_course/{id}',[SyllabusController::class,'getByCourse']);
@@ -44,6 +45,7 @@ Route::middleware(['auth:user', 'checkAuthType:user'])->group(function () {
     Route::get('/user/notifications',[NotificationController::class,'getNotifications']);
     Route::get('/user/promo/notifications',[NotificationController::class,'getpromoNotifications']);
     Route::post('/user/notification/read',[NotificationController::class,'readNotifications']);
+    Route::put('/user/notification/read',[NotificationController::class,'readNotifications']);
     Route::delete('/user/notification/delete/{id}',[NotificationController::class,'deleteNotifications']);
     Route::delete('user/clear/notification',[NotificationController::class,'clearAllNotifications']);
     Route::get('/user/notification/count',[NotificationController::class,'countNotifications']);

@@ -49,6 +49,10 @@ class UserController extends Controller
     public function register(RegisterRequest $request){
         try {
             return DB::transaction(function () use($request){
+                $deviceId = $request->header('Device-ID')
+                    ?? $request->header('X-Device-ID')
+                    ?? $request->input('device_id')
+                    ?? sha1(($request->ip() ?? 'unknown-ip') . '|' . ($request->userAgent() ?? 'unknown-agent'));
 
                 $data=new User();
                 $data->name=$request->full_name;
@@ -56,7 +60,7 @@ class UserController extends Controller
                 $data->city=$request->city;
                 $data->phone=$request->phone;
                 $data->password=Hash::make($request->password);
-                $data->device_id=$request->device_id;
+                $data->device_id=$deviceId;
                 if ($request->filled('device_token')) {
                     $data->device_token = $request->device_token;
                 }
@@ -111,10 +115,14 @@ class UserController extends Controller
                     return apiResponse( false,'Invalid password',null,401);
                 }
 
-                $deviceId = $request->header('Device-ID') ?? $request->input('device_id');
+                $deviceId = $request->header('Device-ID')
+                    ?? $request->header('X-Device-ID')
+                    ?? $request->input('device_id')
+                    ?? sha1(($request->ip() ?? 'unknown-ip') . '|' . ($request->userAgent() ?? 'unknown-agent'));
 
+                // Allow seamless device switch: revoke old sessions and move login to current device.
                 if ($user->device_id && $user->device_id !== $deviceId) {
-                    return apiResponse(false, 'This account is already logged in on another device.', null, 403);
+                    $user->tokens()->delete();
                 }
 
                 $user->device_id = $deviceId;
@@ -123,7 +131,9 @@ class UserController extends Controller
                 }
                 $user->save();
 
-                $user['token'] = $user->createToken('user', ['*'], now()->addDays(30))->plainTextToken;
+                $expirationMinutes = config('sanctum.expiration');
+                $expiresAt = $expirationMinutes ? now()->addMinutes((int) $expirationMinutes) : null;
+                $user['token'] = $user->createToken('user', ['*'], $expiresAt)->plainTextToken;
 
                 return apiResponse(true,'Login Successful',$user,200);
 
@@ -170,8 +180,12 @@ class UserController extends Controller
                     Mail::to($request->email)->send(new ForgotPasswordEmail($otp));
                 } catch (TransportExceptionInterface $e) {
                     report($e);
-                    throw new \RuntimeException(
-                        'Unable to send OTP email. Verify SMTP settings: MAIL_USERNAME and MAIL_FROM_ADDRESS must be the same Hostinger mailbox, and use MAIL_ENCRYPTION=ssl with port 465.'
+
+                    return apiResponse(
+                        false,
+                        'Unable to send OTP email right now. Please try again in a few minutes.',
+                        null,
+                        503
                     );
                 }
 
@@ -254,6 +268,13 @@ class UserController extends Controller
                 return apiExceptionResponse($e);
             }
   }
+
+     public function profile(Request $request)
+    {
+        $user = Auth::guard('user')->user();
+
+        return apiResponse(true, 'User profile', $user, 200);
+    }
 
    public function adminUpdateUser(AdminUpdateUserRequest $request, $id) {
     try {

@@ -35,7 +35,7 @@ class AuthTest extends TestCase
             ->assertJsonStructure(['data' => ['token']]);
     }
 
-    public function test_login_fails_with_wrong_device_id(): void
+    public function test_login_switches_session_to_new_device_id(): void
     {
         User::factory()->create([
             'email' => 'device@example.com',
@@ -47,11 +47,8 @@ class AuthTest extends TestCase
             'email' => 'device@example.com',
             'password' => '123456789',
             'device_id' => 'different-device',
-        ])->assertStatus(403)
-            ->assertJson([
-                'status' => false,
-                'message' => 'This account is already logged in on another device.',
-            ]);
+        ])->assertOk()
+            ->assertJsonPath('status', true);
     }
 
     public function test_blocked_user_cannot_login(): void
@@ -79,5 +76,74 @@ class AuthTest extends TestCase
         User::factory()->count(2)->create();
 
         $this->getJson('/api/pluck')->assertUnauthorized();
+    }
+
+    public function test_register_returns_friendly_message_when_email_already_exists(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com']);
+
+        $this->postJson('/api/register', [
+            'full_name' => 'Test User',
+            'email' => 'taken@example.com',
+            'password' => '123456789',
+            'city' => 'Lahore',
+            'phone' => '03001234567',
+            'device_id' => 'device-test',
+        ])->assertStatus(422)
+            ->assertJson([
+                'status' => false,
+                'message' => [
+                    'email' => ['This email is already registered. Please login or use another email.'],
+                ],
+            ]);
+    }
+
+    public function test_forgot_password_returns_friendly_message_for_unknown_email(): void
+    {
+        $this->postJson('/api/password/forgot', [
+            'email' => 'missing@example.com',
+        ])->assertStatus(422)
+            ->assertJson([
+                'status' => false,
+                'message' => [
+                    'email' => ['No account found with this email address.'],
+                ],
+            ]);
+    }
+
+    public function test_login_accepts_device_id_from_header_only(): void
+    {
+        User::factory()->create([
+            'email' => 'headerdevice@example.com',
+            'password' => Hash::make('123456789'),
+            'device_id' => null,
+        ]);
+
+        $this->postJson('/api/login', [
+            'email' => 'headerdevice@example.com',
+            'password' => '123456789',
+        ], [
+            'Device-ID' => 'xyz-header-device',
+        ])->assertOk()
+            ->assertJsonPath('status', true);
+    }
+
+    public function test_register_and_login_work_without_device_id_for_legacy_clients(): void
+    {
+        $this->postJson('/api/register', [
+            'full_name' => 'Legacy User',
+            'email' => 'legacy@example.com',
+            'password' => '123456789',
+            'city' => 'Lahore',
+            'phone' => '03001234567',
+        ])->assertOk()
+            ->assertJsonPath('status', true);
+
+        $this->postJson('/api/login', [
+            'email' => 'legacy@example.com',
+            'password' => '123456789',
+        ])->assertOk()
+            ->assertJsonPath('status', true)
+            ->assertJsonStructure(['data' => ['token']]);
     }
 }

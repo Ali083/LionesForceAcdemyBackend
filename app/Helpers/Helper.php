@@ -38,9 +38,13 @@ if (!function_exists('apiExceptionResponse')) {
 }
 if (!function_exists('apiValidateResponse')) {
 
-    function apiValidateResponse($validate)
+    /**
+     * Validation errors keep the original mobile-app shape:
+     * message = { "field": ["Human readable error"] }, data = omitted.
+     */
+    function apiValidateResponse($validator)
     {
-        return apiResponse(false, $validate->errors(), null, 422);
+        return apiResponse(false, $validator->errors()->toArray(), null, 422);
     }
 }
 if (!function_exists('apiNotFound')) {

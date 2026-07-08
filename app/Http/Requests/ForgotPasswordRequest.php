@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class ForgotPasswordRequest extends BaseApiFormRequest
 {
     public function authorize(): bool
@@ -16,5 +14,10 @@ class ForgotPasswordRequest extends BaseApiFormRequest
         return [
             'email' => ['required', 'email', 'exists:users,email'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return $this->emailFieldMessages();
     }
 }

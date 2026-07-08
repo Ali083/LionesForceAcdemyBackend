@@ -18,4 +18,14 @@ class UploadPaymentProofRequest extends BaseApiFormRequest
             'trx_id' => ['required', 'string'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'proof.required' => 'Payment proof image is required.',
+            'proof.mimes' => 'Payment proof must be an image (jpg, png, gif, webp, or svg).',
+            'proof.max' => 'Payment proof must not be larger than 2 MB.',
+            'trx_id.required' => 'Transaction ID is required.',
+        ];
+    }
 }

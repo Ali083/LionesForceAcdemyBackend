@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class LoginRequest extends BaseApiFormRequest
 {
     public function authorize(): bool
@@ -16,8 +14,15 @@ class LoginRequest extends BaseApiFormRequest
         return [
             'email' => ['required', 'email'],
             'password' => ['required', 'min:6'],
-            'device_id' => ['required', 'string'],
+            'device_id' => ['nullable', 'string'],
             'device_token' => ['nullable', 'string'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return array_merge($this->emailFieldMessages(), $this->passwordFieldMessages(), [
+            'device_id.string' => 'Device ID must be text.',
+        ]);
     }
 }

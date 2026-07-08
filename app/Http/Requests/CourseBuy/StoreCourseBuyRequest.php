@@ -17,4 +17,12 @@ class StoreCourseBuyRequest extends BaseApiFormRequest
             'course_id' => ['required', 'exists:courses,id'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'course_id.required' => 'Please select a course to purchase.',
+            'course_id.exists' => 'The selected course was not found.',
+        ];
+    }
 }

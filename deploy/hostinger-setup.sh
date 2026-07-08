@@ -50,7 +50,7 @@ for dir in "${UPLOAD_DIRS[@]}"; do
 done
 
 echo "==> Installing PHP dependencies (production)..."
-$COMPOSER install --no-dev --optimize-autoloader --no-interaction
+$COMPOSER install --no-dev --optimize-autoloader --no-interaction --ignore-platform-req=ext-sodium
 
 if grep -q '^APP_KEY=$' .env || grep -q '^APP_KEY=\s*$' .env; then
   echo "==> Generating APP_KEY..."
@@ -68,7 +68,6 @@ php artisan config:clear
 php artisan route:clear
 php artisan view:clear
 php artisan config:cache
-php artisan route:cache
 php artisan view:cache
 
 echo "==> Setting permissions..."

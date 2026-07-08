@@ -2,8 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-
 class VerifyOtpRequest extends BaseApiFormRequest
 {
     public function authorize(): bool
@@ -17,5 +15,13 @@ class VerifyOtpRequest extends BaseApiFormRequest
             'email' => ['required', 'email', 'exists:users,email'],
             'otp' => ['required', 'string', 'size:6'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return array_merge($this->emailFieldMessages(), [
+            'otp.required' => 'OTP is required.',
+            'otp.size' => 'OTP must be exactly 6 digits.',
+        ]);
     }
 }

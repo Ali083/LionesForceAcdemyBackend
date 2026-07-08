@@ -39,7 +39,7 @@ for dir in "${UPLOAD_DIRS[@]}"; do
 done
 
 echo "==> Installing dependencies..."
-$COMPOSER install --no-dev --optimize-autoloader --no-interaction
+$COMPOSER install --no-dev --optimize-autoloader --no-interaction --ignore-platform-req=ext-sodium
 
 echo "==> Running migrations..."
 php artisan migrate --force
@@ -52,7 +52,6 @@ php artisan config:clear
 php artisan route:clear
 php artisan view:clear
 php artisan config:cache
-php artisan route:cache
 php artisan view:cache
 
 echo "==> Permissions..."

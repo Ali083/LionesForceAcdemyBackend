@@ -19,3 +19,4 @@ yarn-error.log
 /.idea
 /.vscode
 /deploy/output
+/deploy/_remote_*.py

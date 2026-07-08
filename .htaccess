@@ -5,7 +5,8 @@ RewriteEngine On
 RewriteCond %{REQUEST_FILENAME} deleteme\.\w+\.php
 RewriteRule (.*) - [L]
 
-# Serve uploads at /backend/storage/* from public/storage/* (root index.php layout)
+# Serve openapi spec and uploaded files (root index.php layout)
+RewriteRule ^openapi\.yaml$ public/openapi.yaml [L]
 RewriteRule ^storage/(.*)$ public/storage/$1 [L]
 
 # Serve existing files and directories directly (uploads, assets)
