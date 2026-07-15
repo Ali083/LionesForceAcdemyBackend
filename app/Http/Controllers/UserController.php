@@ -42,7 +42,7 @@ class UserController extends Controller
     public function show($id){
         $user=User::find($id);
         if(!$user){
-            return apiNotFound("User not found");
+            return apiNotFound('User not found.');
         }
         return apiResponse(true,"User Found",$user,200);
     }
@@ -231,7 +231,7 @@ class UserController extends Controller
             return DB::transaction(function () use ($request){
                 $user = User::where('email', $request->email)->first();
                 if (!$user) {
-                    return apiNotFound('User not found');
+                    return apiNotFound('User not found.');
                 }
 
                 if (!$user->password_reset_verified_at || $user->password_reset_verified_at->lt(now()->subMinutes(10))) {
@@ -282,7 +282,7 @@ class UserController extends Controller
             $user = User::find($id);
 
             if (!$user) {
-                return apiNotFound('User not found');
+                return apiNotFound('User not found.');
             }
             $user->name = $request->full_name;
             $user->email = $request->email;

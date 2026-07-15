@@ -23,4 +23,13 @@ class AdminUpdateUserRequest extends BaseApiFormRequest
             'phone' => ['required'],
         ];
     }
+
+    public function messages(): array
+    {
+        return array_merge($this->emailFieldMessages(), $this->passwordFieldMessages(), [
+            'full_name.required' => 'Full name is required.',
+            'city.required' => 'City is required.',
+            'phone.required' => 'Phone number is required.',
+        ]);
+    }
 }

@@ -23,4 +23,12 @@ class UpdateCourseBuyStatusRequest extends BaseApiFormRequest
             ])],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'status.required' => 'Purchase status is required.',
+            'status.in' => 'Status must be accepted (1), pending (2), or rejected (3).',
+        ];
+    }
 }

@@ -19,4 +19,13 @@ class UpdateQuizRequest extends BaseApiFormRequest
             'time_limit' => ['nullable', 'integer'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'course_id.exists' => 'The selected course was not found.',
+            'title.string' => 'Quiz title must be text.',
+            'time_limit.integer' => 'Time limit must be a number of minutes.',
+        ];
+    }
 }

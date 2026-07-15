@@ -39,13 +39,62 @@ abstract class BaseApiFormRequest extends \Illuminate\Foundation\Http\FormReques
             $merge['device_token'] = $this->input('deviceToken');
         }
 
-        if (! $this->filled('full_name') && $this->has('fullName')) {
-            $merge['full_name'] = $this->input('fullName');
+        if (! $this->filled('full_name')) {
+            if ($this->has('fullName')) {
+                $merge['full_name'] = $this->input('fullName');
+            } elseif ($this->has('name')) {
+                $merge['full_name'] = $this->input('name');
+            }
+        }
+
+        if (! $this->filled('phone')) {
+            if ($this->has('phone_number')) {
+                $merge['phone'] = $this->input('phone_number');
+            } elseif ($this->has('phoneNumber')) {
+                $merge['phone'] = $this->input('phoneNumber');
+            } elseif ($this->has('mobile')) {
+                $merge['phone'] = $this->input('mobile');
+            }
+        }
+
+        foreach (['full_name', 'email', 'password', 'city', 'phone', 'device_id', 'device_token'] as $field) {
+            $value = $merge[$field] ?? $this->input($field);
+            if (is_string($value)) {
+                $merge[$field] = trim($value);
+            }
+        }
+
+        if (isset($merge['email']) || $this->filled('email')) {
+            $email = strtolower((string) ($merge['email'] ?? $this->input('email')));
+            $merge['email'] = $email;
+        }
+
+        if (isset($merge['phone']) || $this->filled('phone')) {
+            $phone = (string) ($merge['phone'] ?? $this->input('phone'));
+            $merge['phone'] = $this->normalizePhoneNumber($phone);
         }
 
         if ($merge !== []) {
             $this->merge($merge);
         }
+    }
+
+    /**
+     * Normalize common Pakistani phone formats to 03XXXXXXXXX.
+     */
+    protected function normalizePhoneNumber(string $phone): string
+    {
+        $phone = preg_replace('/[\s\-\(\)]+/', '', $phone) ?? $phone;
+
+        if (str_starts_with($phone, '+92')) {
+            $phone = '0' . substr($phone, 3);
+        } elseif (str_starts_with($phone, '0092')) {
+            $phone = '0' . substr($phone, 4);
+        } elseif (preg_match('/^92\d{10}$/', $phone)) {
+            $phone = '0' . substr($phone, 2);
+        }
+
+        return $phone;
     }
 
     /**
@@ -66,6 +115,13 @@ abstract class BaseApiFormRequest extends \Illuminate\Foundation\Http\FormReques
             'proof' => 'payment proof',
             'trx_id' => 'transaction ID',
             'id' => 'notification',
+            'thumbnail' => 'thumbnail',
+            'is_paid' => 'paid status',
+            'quiz_id' => 'quiz',
+            'correct_answer' => 'correct answer',
+            'time_limit' => 'time limit',
+            'ids' => 'user IDs',
+            'ids.*' => 'user ID',
         ];
     }
 

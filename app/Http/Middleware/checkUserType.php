@@ -21,7 +21,7 @@ class checkUserType
         }
         return response()->json([
             "status" => false,
-            "message" => "Unauthorized Access",
+            "message" => "Unauthorized access.",
         ], 401);
     }
 }

@@ -25,7 +25,7 @@ class BanerController extends Controller
     public function show(Request $request, $id){
         $banner=Banner::find($id);
         if(!$banner){
-            return apiNotFound('Banner not found');
+            return apiNotFound('Banner not found.');
         }
         return apiResponse(true,'Banner found',$banner,200);
     }
@@ -62,7 +62,7 @@ class BanerController extends Controller
                 $banner=Banner::find($id);
                 $directory='storage/banner/';
                 if(!$banner){
-                    return apiNotFound('Banner not found');
+                    return apiNotFound('Banner not found.');
                 }
                 if($request->hasFile('banner')){
                     if($banner->banner){
@@ -84,7 +84,7 @@ class BanerController extends Controller
     public function destroy($id){
         $banner=Banner::find($id);
         if(!$banner){
-            return apiNotFound('Banner not found');
+            return apiNotFound('Banner not found.');
         }
         if($banner->banner){
             $file=public_path($banner->banner);

@@ -36,7 +36,7 @@ class SyllabusController extends Controller
             return DB::transaction(function () use ($request, $id) {
                 $syllabus = Syllabus::find($id);
                 if (!$syllabus) {
-                    return apiNotFound('Syllabus not found');
+                    return apiNotFound('Syllabus not found.');
                 }
                 $syllabus->name = $request->name;
                 $syllabus->course_id = $request->course_id;
@@ -69,7 +69,7 @@ class SyllabusController extends Controller
     public function delete($id){
         $data=Syllabus::find($id);
         if (!$data) {
-            return apiNotFound('Syllabus not found');
+            return apiNotFound('Syllabus not found.');
         }
         if ($data->file) {
             $file = public_path($data->file);

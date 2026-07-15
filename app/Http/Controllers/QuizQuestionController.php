@@ -42,7 +42,7 @@ class QuizQuestionController extends Controller
     {
         $question = Questions::find($id);
         if (!$question) {
-            return apiNotFound('Quiz question not found');
+            return apiNotFound('Quiz question not found.');
         }
 
         $validated = $request->validated();

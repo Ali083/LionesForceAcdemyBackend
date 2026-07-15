@@ -146,4 +146,68 @@ class AuthTest extends TestCase
             ->assertJsonPath('status', true)
             ->assertJsonStructure(['data' => ['token']]);
     }
+
+    public function test_register_returns_clear_message_for_invalid_email(): void
+    {
+        $this->postJson('/api/register', [
+            'full_name' => 'Test User',
+            'email' => 'not-an-email',
+            'password' => '123456789',
+            'city' => 'Lahore',
+            'phone' => '03001234567',
+        ])->assertStatus(422)
+            ->assertJson([
+                'status' => false,
+                'message' => [
+                    'email' => ['Please enter a valid email address.'],
+                ],
+            ]);
+    }
+
+    public function test_register_returns_clear_message_for_invalid_phone(): void
+    {
+        $this->postJson('/api/register', [
+            'full_name' => 'Test User',
+            'email' => 'phoneuser@example.com',
+            'password' => '123456789',
+            'city' => 'Lahore',
+            'phone' => '12345',
+        ])->assertStatus(422)
+            ->assertJson([
+                'status' => false,
+                'message' => [
+                    'phone' => ['Please enter a valid phone number (e.g. 03XXXXXXXXX).'],
+                ],
+            ]);
+    }
+
+    public function test_register_accepts_aliased_fields_and_normalized_phone(): void
+    {
+        $this->postJson('/api/register', [
+            'name' => 'Alias User',
+            'email' => 'Alias.User@Example.com',
+            'password' => '123456789',
+            'city' => 'Karachi',
+            'phone_number' => '+92 300 1234567',
+        ])->assertOk()
+            ->assertJsonPath('status', true);
+
+        $this->assertDatabaseHas('users', [
+            'email' => 'alias.user@example.com',
+            'phone' => '03001234567',
+            'name' => 'Alias User',
+        ]);
+    }
+
+    public function test_register_returns_clear_messages_for_missing_fields(): void
+    {
+        $this->postJson('/api/register', [])
+            ->assertStatus(422)
+            ->assertJsonPath('status', false)
+            ->assertJsonPath('message.full_name.0', 'Full name is required.')
+            ->assertJsonPath('message.email.0', 'Email is required.')
+            ->assertJsonPath('message.password.0', 'Password is required.')
+            ->assertJsonPath('message.city.0', 'City is required.')
+            ->assertJsonPath('message.phone.0', 'Phone number is required.');
+    }
 }

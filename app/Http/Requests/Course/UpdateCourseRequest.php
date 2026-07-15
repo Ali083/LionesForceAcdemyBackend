@@ -25,4 +25,20 @@ class UpdateCourseRequest extends BaseApiFormRequest
             'is_paid' => ['required', Rule::in([0, 1, '0', '1'])],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'title.required' => 'Course title is required.',
+            'title.unique' => 'A course with this title already exists.',
+            'description.required' => 'Course description is required.',
+            'author.required' => 'Course author is required.',
+            'price.required' => 'Course price is required.',
+            'thumbnail.image' => 'Thumbnail must be an image.',
+            'thumbnail.mimes' => 'Thumbnail must be webp, jpeg, png, jpg, gif, or svg.',
+            'thumbnail.max' => 'Thumbnail must not be larger than 2 MB.',
+            'is_paid.required' => 'Paid status is required.',
+            'is_paid.in' => 'Paid status must be 0 (free) or 1 (paid).',
+        ];
+    }
 }

@@ -19,4 +19,14 @@ class StoreQuizRequest extends BaseApiFormRequest
             'time_limit' => ['nullable', 'integer'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'course_id.required' => 'Please select a course.',
+            'course_id.exists' => 'The selected course was not found.',
+            'title.required' => 'Quiz title is required.',
+            'time_limit.integer' => 'Time limit must be a number of minutes.',
+        ];
+    }
 }

@@ -18,8 +18,7 @@ class Authenticate extends Middleware
     {
         abort(response()->json([
             "status" => false,
-            "message" => "Unauthorized",
-
+            "message" => "Unauthorized.",
         ], 401));
         parent::unauthenticated($request, $guards);
     }

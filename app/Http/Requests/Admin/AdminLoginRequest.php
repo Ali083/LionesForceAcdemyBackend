@@ -18,4 +18,11 @@ class AdminLoginRequest extends BaseApiFormRequest
             'password' => ['required', 'min:6'],
         ];
     }
+
+    public function messages(): array
+    {
+        return array_merge($this->emailFieldMessages(), $this->passwordFieldMessages(), [
+            'email.exists' => 'No admin account found with this email address.',
+        ]);
+    }
 }

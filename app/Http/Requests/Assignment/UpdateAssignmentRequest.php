@@ -20,4 +20,16 @@ class UpdateAssignmentRequest extends BaseApiFormRequest
             'deadline' => ['required', 'date'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'course_id.required' => 'Please select a course.',
+            'course_id.exists' => 'The selected course was not found.',
+            'title.required' => 'Assignment title is required.',
+            'description.required' => 'Assignment description is required.',
+            'deadline.required' => 'Assignment deadline is required.',
+            'deadline.date' => 'Please provide a valid deadline date.',
+        ];
+    }
 }

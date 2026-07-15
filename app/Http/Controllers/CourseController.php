@@ -45,7 +45,7 @@ class CourseController extends Controller
             return DB::transaction(function () use ($request, $id) {
                 $data = Course::find($id);
                 if (!$data) {
-                    return apiNotFound('Course not found');
+                    return apiNotFound('Course not found.');
                 }
                 $data->title = $request->title;
                 $data->description = $request->description;
@@ -72,7 +72,7 @@ class CourseController extends Controller
     public function delete($id){
         $data=Course::find($id);
         if (!$data) {
-            return apiNotFound('Course not found');
+            return apiNotFound('Course not found.');
         }
         if ($data->thumbnail) {
             $file = public_path($data->thumbnail);
@@ -92,7 +92,7 @@ class CourseController extends Controller
     public function getCourse($id){
         $data=Course::find($id);
         if (!$data) {
-            return apiNotFound('Course not found');
+            return apiNotFound('Course not found.');
         }
         return apiResponse(true,'Course fetched!',$data,200);
     }
@@ -111,7 +111,7 @@ class CourseController extends Controller
     {
         $data = Course::WithSyllabus($id);
         if (!$data) {
-            return apiNotFound('Course not found');
+            return apiNotFound('Course not found.');
         }
         if ($data->is_paid == 1) {
             $check = CourseBuy::where("course_id", $id)->where("user_id", Auth::guard('user')->user()->id)->first();

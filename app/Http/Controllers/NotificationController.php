@@ -45,7 +45,7 @@ class NotificationController extends Controller
                $user_id=Auth::guard('user')->user()->id;
                $data=CustomNotification::where('user_id',$user_id)->where('id',$request->id)->first();
                if(is_null($data)){
-                   return apiNotFound('Notifications not found.');
+                   return apiNotFound('Notification not found.');
                }
                if($data && $data->is_read == CustomNotification::READ){
                    return apiResponse(false,'Notification is already marked as read.',null,200);
@@ -64,14 +64,14 @@ class NotificationController extends Controller
                 $user_id=Auth::guard('user')->user()->id;
                 $data=CustomNotification::where('user_id',$user_id)->where('id',$id)->first();
                 if(is_null($data)){
-                    return apiNotFound('Notifications not found.');
+                    return apiNotFound('Notification not found.');
                 }
                 if($data->is_deleted == CustomNotification::DELETED){
                     return apiResponse(false,'Notification is already deleted.',null,200);
                 }
                 $data->is_deleted = CustomNotification::DELETED;
                 $data->save();
-                return apiResponse(true,'Notification is delete.',$data,200);
+                return apiResponse(true,'Notification deleted successfully.',$data,200);
             });
         }catch (\Exception $e){
             return apiExceptionResponse($e);
@@ -84,7 +84,7 @@ class NotificationController extends Controller
                 $user_id=Auth::guard('user')->user()->id;
                 $deletedRows=CustomNotification::where('user_id',$user_id)->delete();
                 if($deletedRows>0){
-                    return apiResponse(true,'Notification is deleted successfully.',null,200);
+                    return apiResponse(true,'All notifications deleted successfully.',null,200);
                 }else{
                     return apiResponse(false,'No notifications found to delete.',null,200);
                 }

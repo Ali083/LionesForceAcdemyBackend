@@ -31,8 +31,8 @@ info:
     3. `POST /password/reset` → set new password within 10 minutes of step 2
 
     ## Device binding
-    - Register sends `device_id` in body
-    - Login must send the **same** `device_id` in body (or `Device-ID` header)
+    - Register may send `device_id` in body (optional for legacy clients)
+    - Login accepts the same `device_id` in body (or `Device-ID` header); switching devices revokes prior sessions
     - `device_token` is optional — Firebase FCM push only, **not** the same as `device_id`
 
     ## Standard response envelope
@@ -141,23 +141,23 @@ components:
 
     RegisterRequest:
       type: object
-      required: [full_name, email, password, city, phone, device_id]
+      required: [full_name, email, password, city, phone]
       properties:
         full_name: { type: string, example: "Ali Abid Khan" }
         email: { type: string, format: email }
         password: { type: string, minLength: 6 }
         city: { type: string, example: "Sahiwal" }
-        phone: { type: string, example: "03166988904" }
-        device_id: { type: string, example: "xyz", description: Same value required on login }
+        phone: { type: string, example: "03166988904", description: "Mobile number — 03XXXXXXXXX (also accepts +92...)" }
+        device_id: { type: string, example: "xyz", description: Optional; also accepted via Device-ID header }
         device_token: { type: string, description: Optional FCM token }
 
     LoginRequest:
       type: object
-      required: [email, password, device_id]
+      required: [email, password]
       properties:
         email: { type: string, format: email }
         password: { type: string }
-        device_id: { type: string, example: "xyz" }
+        device_id: { type: string, example: "xyz", description: Optional; also accepted via Device-ID header }
         device_token: { type: string, description: Optional FCM token }
 
     ForgotPasswordRequest:
@@ -367,7 +367,7 @@ paths:
         '200':
           description: Login successful — token in data
         '403':
-          description: Blocked user or wrong device_id
+          description: Blocked user
 
   /email/verify/{email}:
     get:

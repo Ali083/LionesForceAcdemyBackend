@@ -34,13 +34,13 @@ class Handler extends ExceptionHandler
     public function render($request, \Exception|Throwable $exception)
     {
         if ($exception instanceof MethodNotAllowedHttpException) {
-            return response()->json(["status" => false, "message" => "The requested method is not supported"], 405);
+            return response()->json(["status" => false, "message" => "The requested method is not supported."], 405);
         }
         if ($exception instanceof NotFoundHttpException) {
-            return response()->json(["status" => false, "message" => "The requested resource was not found"], 404);
+            return response()->json(["status" => false, "message" => "The requested resource was not found."], 404);
         }
         if ($exception instanceof ModelNotFoundException) {
-            return response()->json(["status" => false, "message" => "Data Not Found"], 404);
+            return response()->json(["status" => false, "message" => "Data not found."], 404);
         }
         return parent::render($request, $exception);
     }

@@ -18,4 +18,12 @@ class EnrollUserRequest extends BaseApiFormRequest
             'email' => ['required', 'email', 'exists:users,email'],
         ];
     }
+
+    public function messages(): array
+    {
+        return array_merge($this->emailFieldMessages(), [
+            'course_id.required' => 'Please select a course.',
+            'course_id.exists' => 'The selected course was not found.',
+        ]);
+    }
 }

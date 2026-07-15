@@ -16,10 +16,10 @@ class AdminController extends Controller
             return DB::transaction(function () use ($request){
                 $user=Admin::where('email',$request->email)->first();
                 if(!$user){
-                    return apiNotFound('Invalid email');
+                    return apiResponse(false, 'Invalid email', null, 401);
                 }
                 if (!Hash::check($request->password, $user->password)) {
-                    return apiNotFound('Invalid Password');
+                    return apiResponse(false, 'Invalid password', null, 401);
                 }
                 $user['token']=$user->createToken('admin', [], now()->addDays(7))->plainTextToken;
                 return apiResponse(true,'Login Successful',$user,200);

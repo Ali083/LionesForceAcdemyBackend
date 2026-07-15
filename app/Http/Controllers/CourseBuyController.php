@@ -46,7 +46,7 @@ class CourseBuyController extends Controller
                $user_id = $user->id;
                $check=CourseBuy::where('course_id',$request->course_id)->where('user_id',$user_id)->first();
                if ($check) {
-                   return apiResponse(false, 'User already buy this course', null, 409);
+                   return apiResponse(false, 'You have already purchased this course.', null, 409);
                }
                $course=Course::find($request->course_id);
                $data=new CourseBuy();
@@ -73,7 +73,7 @@ class CourseBuyController extends Controller
             return DB::transaction(function () use ($request,$id) {
                 $data=CourseBuy::find($id);
                 if(!$data){
-                    return apiNotFound('Course purchase request not found');
+                    return apiNotFound('Course purchase request not found.');
                 }
                 $message = 'Course purchase request updated';
                 if($request->status==CourseBuy::ACCEPTED){
@@ -114,7 +114,7 @@ class CourseBuyController extends Controller
             return DB::transaction(function () use ($request,$id) {
                 $data=CourseBuy::find($id);
                 if(!$data){
-                    return apiNotFound('Course Buy not found.');
+                    return apiNotFound('Course purchase not found.');
                 }
                 if($request->hasFile('proof')){
                     if($data->proof){
@@ -151,7 +151,7 @@ class CourseBuyController extends Controller
     public function getdetails(Request $request,$id){
         $course=CourseBuy::find($id);
         if(!$course){
-            return apiNotFound('Course Buy not found.');
+            return apiNotFound('Course purchase not found.');
         }
         $data=CourseBuy::WithUserCourse()->where('id',$id)->get();
         return apiResponse(true,' Buy course Details',$data,200);
@@ -164,7 +164,7 @@ class CourseBuyController extends Controller
                 $user_id=$user->id;
                 $check=CourseBuy::where('course_id',$request->course_id)->where('user_id',$user_id)->first();
                 if ($check) {
-                    return apiResponse(false,'User already enrolled in this course',null,409);
+                    return apiResponse(false, 'User is already enrolled in this course.', null, 409);
                 }
                 $course=Course::find($request->course_id);
                 if(!$course){
